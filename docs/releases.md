@@ -38,13 +38,12 @@ Versions use SemVer. The source of truth is `package.json`, mirrored in `web/pac
 
 Do not bump the version in ordinary feature branches. The release PR owns the bump.
 
-Shipper is on the `1.0.0-rc.N` line, so `release-please` uses the `rc` prerelease
-strategy. Feature and fix commits advance the prerelease and mark the GitHub
-release as a prerelease. The current public milestone is **Shipper 1.0.0 Beta 2**
-at `1.0.0-rc.23`; the beta name lives in the GitHub release title while the `rc`
-suffix preserves SemVer update ordering. To graduate to a stable release, add a
-`Release-As: 1.0.0` footer to a commit and switch the versioning strategy back to
-the default once the stable line begins.
+Shipper is on the stable `1.x` line and `release-please` uses its default
+strategy: `fix:` commits bump the patch, `feat:` commits bump the minor, and a
+breaking change bumps the major. The 1.0 previews shipped as `1.0.0-rc.1`
+through `1.0.0-rc.43`, which still sort below `1.0.0`. A version with a `-`
+suffix is published as a GitHub prerelease. To force a specific version, add a
+`Release-As: <version>` footer to a commit on `master`.
 
 ## Release workflow
 
@@ -66,12 +65,12 @@ The `latest` branch is a generated release feed, not development history. The pu
 
 `.github/workflows/nightly.yml` runs after every successful `master` CI run. It builds and pushes a nightly image, tags it as `nightly`, and force-updates a generated `nightly` branch with:
 
-- `version.txt`, using `<package-version>.nightly.<run-number>`.
+- `version.txt`, using `<next-patch>-nightly.<run-number>`. On `1.0.0` that is `1.0.1-nightly.<run-number>`.
 - `image.txt`, the immutable image digest.
 - `release-url.txt`, the source commit.
 - `SHA256SUMS`.
 
-The nightly version sorts after the release it is based on and before the next prerelease. This lets an instance on `1.0.0-rc.22` update to `1.0.0-rc.22.nightly.36`, and then to `1.0.0-rc.23` when that release is published.
+The nightly version sorts after the release it is based on and before the next release. This lets an instance on `1.0.0` update to `1.0.1-nightly.98`, and then to `1.0.1` or `1.1.0` when that release is published. While the package version was a prerelease such as `1.0.0-rc.43`, nightlies used `1.0.0-rc.43.nightly.<run-number>`, and the workflow still does that for any version with a `-` suffix.
 
 See [updates](updates.md) for the in-app update flow and feed checks.
 
@@ -90,7 +89,7 @@ from the same `latest` branch and pulls the pinned digest.
 The pinned release form remains available:
 
 ```sh
-sudo bash install.sh --version 1.0.0-rc.23
+sudo bash install.sh --version 1.0.0
 ```
 
 That path fetches the immutable release assets from GitHub.

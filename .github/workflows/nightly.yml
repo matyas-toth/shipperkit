@@ -34,7 +34,13 @@ jobs:
       - name: Resolve the nightly version
         run: |
           package_version=$(node -p "require('./package.json').version")
-          echo "VERSION=${package_version}.nightly.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          if [[ "$package_version" == *-* ]]; then
+            version="${package_version}.nightly.${GITHUB_RUN_NUMBER}"
+          else
+            IFS=. read -r major minor patch <<< "$package_version"
+            version="${major}.${minor}.$((patch + 1))-nightly.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64

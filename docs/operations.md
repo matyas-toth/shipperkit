@@ -1,6 +1,6 @@
 # Operations and local deployments
 
-Current beta: 1.0.0-rc.23. The dashboard and focused Go CLI use the same
+The dashboard and focused Go CLI use the same
 application identities, validation, reviewed configuration and durable worker.
 No model, MCP server, separate collector or additional database is required.
 

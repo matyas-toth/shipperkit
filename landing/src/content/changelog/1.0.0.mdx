@@ -1,0 +1,36 @@
+---
+version: 1.0.0
+date: 2026-11-28
+title: ShipperKit 1.0
+description: The first stable release. Apps, databases and 365 self-hosted services on your own server, with HTTPS, rollbacks and backups built in.
+---
+
+ShipperKit is stable. It took 43 release candidates to get here, each one tested against a real server, and this release is the line we now promise to keep working when you update.
+
+## What 1.0 means
+
+Installations on the Main channel are offered 1.0.0 in Settings, or install it on their own with auto update on. Every release from here follows SemVer. A `fix:` release only fixes things, a feature release adds things without breaking what you have, and anything that does break gets a major version and a written upgrade path.
+
+## What you get
+
+- Deploy from a Git repository, a private GitHub repository, a local folder, a container image, a Dockerfile or a Compose file. Pushing to your branch deploys again.
+- A failed build never goes live. The previous release keeps serving, the log shows the line that broke, and any earlier release can be restored.
+- Managed PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey and ClickHouse, with plain connection strings and optional public domains.
+- 365 services in the Service Library, ready to deploy with their own settings.
+- Automatic HTTPS, local and S3 backups, encrypted instance recovery and in-app updates.
+- Teammates with Admin, Developer and Viewer roles, sign-in with Google, GitHub or Discord, and TOTP.
+
+## Also in this release
+
+- A build that hits the deployment time limit, or a repository over the clone limit, no longer reports that it ran out of memory. Thanks to [@Syaviii](https://github.com/Syaviii) for finding and fixing it in the first pull request from outside the project.
+- shipperkit.dev has a blog, comparisons with other platforms and this changelog.
+
+## Install
+
+Run this on a fresh Ubuntu or Debian server:
+
+```sh
+curl -fsSL https://shipperkit.dev/install.sh | sudo bash
+```
+
+Questions and bug reports are welcome on [GitHub](https://github.com/matyas-toth/shipperkit/issues) and [Discord](https://discord.shipperkit.dev).

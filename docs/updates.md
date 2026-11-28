@@ -14,7 +14,7 @@ Every installation starts on **Main** with automatic updates off.
 | Nightly | Every successful `master` build | Testing upcoming changes |
 
 Nightly builds are published automatically and can contain bugs or breaking
-changes. They are useful for validating a prerelease, not for an installation
+changes. They are useful for validating the next release, not for an installation
 that needs predictable behavior.
 
 The feeds are generated branches:
@@ -94,10 +94,8 @@ installations keep the update controls disabled.
 ## Limits
 
 - The host must reach GHCR and the selected raw GitHub feed.
-- Prereleases are normal update targets on Main during the 1.0 preview.
-- Shipper 1.0.0 Beta 2 uses the technical version `1.0.0-rc.23`. The `rc` suffix
-  keeps SemVer ordering correct so existing `rc.22` installations update
-  automatically; the GitHub release title carries the beta name.
+- Every 1.0 preview (`1.0.0-rc.N`) sorts below `1.0.0`, so preview installations
+  on Main update to the stable release automatically.
 - Switching from Nightly to Main does not downgrade an installation; it only
   changes which releases are considered next.
 - Manual recovery remains available through `shipperctl` and the installer if

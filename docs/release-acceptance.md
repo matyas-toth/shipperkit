@@ -1,9 +1,10 @@
 # 1.0 release acceptance
 
-Candidate: **Shipper 1.0.0 Beta 2**, technical version `1.0.0-rc.23`. Scope: one
-managed Ubuntu 24.04 x86-64 VPS, one Docker host, and the existing dashboard on
-desktop and mobile. Public prerelease image and installer assets are published.
-The stable `1.0.0` release remains gated by the checks below.
+Shipper `1.0.0` is the first stable release, published on 2026-11-28 after 43
+release candidates. The evidence below was recorded against the candidates on
+one managed Ubuntu 24.04 x86-64 VPS, one Docker host, and the dashboard on
+desktop and mobile. The checks under [not yet proven](#not-yet-proven) did not
+block 1.0 and remain open.
 
 ## Nightly release readiness, 2026-11-16
 
@@ -143,7 +144,7 @@ Not yet proven on a real installation:
   the Nightly drill above verifies recovered account/identity metadata and keys.
 - Full human role acceptance across every Viewer, Developer and Admin surface.
 
-## Remaining stable-release gates
+## Not yet proven
 
 - Run live Google, GitHub and Discord sign-in with real OAuth clients, including
   provider-side callback registration, verified/private email, secret rotation,
@@ -168,7 +169,6 @@ Not yet proven on a real installation:
   from that acceptance matrix.
 - Complete the independent security review identified in
   [the security policy](../SECURITY.md).
-- Publish the stable `1.0.0` install artifacts only after the release gate passes.
 
 See [managed installation](installation.md) for the supported platform,
 preflight, maintenance and recovery commands.
