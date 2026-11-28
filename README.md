@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/matyas-toth/shipperkit/releases"><img src="https://img.shields.io/github/v/release/matyas-toth/shipperkit?include_prereleases&label=release" alt="Latest release"></a>
+  <a href="https://github.com/matyas-toth/shipperkit/releases"><img src="https://img.shields.io/github/v/release/matyas-toth/shipperkit?label=release" alt="Latest release"></a>
   <a href="https://github.com/matyas-toth/shipperkit/actions/workflows/ci.yml"><img src="https://github.com/matyas-toth/shipperkit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/matyas-toth/shipperkit" alt="MIT license"></a>
   <a href="https://discord.shipperkit.dev"><img src="https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white" alt="Discord"></a>

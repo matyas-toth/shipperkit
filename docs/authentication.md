@@ -1,12 +1,11 @@
 # Authentication and account provisioning
 
-The 1.0 beta supports multiple administrator-provisioned accounts, password
+Shipper supports multiple administrator-provisioned accounts, password
 sessions, personal TOTP, instance-wide TOTP enforcement, one-use recovery codes
 and offline owner recovery. Managed installations claim the first owner through
 `shipperctl claim`. Email and password, Google, GitHub and Discord sign-in are
 configured independently in Settings. GitHub repository access is a separate
-integration. The current prerelease is **Shipper 1.0.0 Beta 2**
-(`1.0.0-rc.23`). See [installation and recovery](installation.md), the
+integration. See [installation and recovery](installation.md), the
 [roadmap](roadmap.md) and the [security model](security.md).
 
 ## Accounts are provisioned by administrators
