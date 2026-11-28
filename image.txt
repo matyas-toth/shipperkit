@@ -1,0 +1,1 @@
+ghcr.io/matyas-toth/shipperkit@sha256:69200c20d2af273cf706559954c737f39e28fa6ec0514a04e63918e4ef8146be
