@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.0](https://github.com/matyas-toth/shipperkit/compare/v1.0.0-rc.43...v1.0.0) (2026-11-28)
+
+
+### Features
+
+* **landing:** add a blog, comparison pages and an MDX changelog ([#110](https://github.com/matyas-toth/shipperkit/issues/110)) ([d24df3d](https://github.com/matyas-toth/shipperkit/commit/d24df3da8dd5bc8b3bda28fa68cac139de5195af))
+
+
+### Bug Fixes
+
+* stop blaming memory for builds Shipper stopped itself ([#112](https://github.com/matyas-toth/shipperkit/issues/112)) ([3bc9cef](https://github.com/matyas-toth/shipperkit/commit/3bc9cefb2a909c2f162092631b9d558442a54bcc))
+
+
+### Miscellaneous Chores
+
+* graduate to the stable 1.0.0 release line ([#113](https://github.com/matyas-toth/shipperkit/issues/113)) ([a78faed](https://github.com/matyas-toth/shipperkit/commit/a78faed96c32cdef8dedfe326dca448208693445))
+
 ## [1.0.0-rc.43](https://github.com/matyas-toth/shipperkit/compare/v1.0.0-rc.42...v1.0.0-rc.43) (2026-11-25)
 
 
