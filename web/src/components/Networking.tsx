@@ -105,7 +105,7 @@ export default function Networking(props: {
         </div>
         <div class="network-tls-body">
           <div class="form-fields">
-            <label class="sr-only" for={id + "-domain-input"}>Domain</label>
+            <label for={id + "-domain-input"}>Domain</label>
             <input id={id + "-domain-input"} class="input mono" classList={{ "is-invalid": !!props.domainError }} aria-invalid={!!props.domainError} placeholder="db.example.com" autocomplete="off" spellcheck={false} value={props.domain ?? ""} onInput={e => props.changeDomain?.(e.currentTarget.value)} />
             <Show when={props.domainError}><span class="network-field-error" role="alert"><Icon name="warning" />{props.domainError}</span></Show>
           </div>

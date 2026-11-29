@@ -192,9 +192,9 @@ export function ActionMenu(props: { label: string; icon?: IconName; scope?: stri
     )}</Show>
   </span>;
 }
-export function IconButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; label: string; ghost?: boolean }) {
-  const [local, rest] = splitProps(props, ["icon", "label", "ghost", "class"]);
-  return <button type="button" class={"button icon-button " + (local.ghost ? "ghost" : "neutral") + " " + (local.class ?? "")}
+export function IconButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; label: string; ghost?: boolean; small?: boolean }) {
+  const [local, rest] = splitProps(props, ["icon", "label", "ghost", "small", "class"]);
+  return <button type="button" class={"button icon-button " + (local.ghost ? "ghost" : "neutral") + (local.small ? " small" : "") + " " + (local.class ?? "")}
     aria-label={local.label} title={local.label} {...rest}><Icon name={local.icon} /></button>;
 }
 export function Status(props: { value: string; label?: string }) {

@@ -2,20 +2,19 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { post } from "../api";
 import { useAuth } from "../context";
 import type { StaticConfig } from "../types";
-import type { IconName } from "./Icon";
 import { Button, ErrorNotice } from "./Controls";
 import { Icon } from "./Icon";
 import "./DatabaseResource.css";
 
-type Engine = { id: string; name: string; icon: IconName; versions: string[]; port: number };
+type Engine = { id: string; name: string; mark: string; versions: string[]; port: number };
 const engines: Engine[] = [
-  { id: "postgresql", name: "PostgreSQL", icon: "database", versions: ["18", "17", "16"], port: 5432 },
-  { id: "mysql", name: "MySQL", icon: "server", versions: ["8.4"], port: 3306 },
-  { id: "mariadb", name: "MariaDB", icon: "layers", versions: ["11.8", "11.4"], port: 3306 },
-  { id: "mongodb", name: "MongoDB", icon: "database", versions: ["8", "7"], port: 27017 },
-  { id: "redis", name: "Redis", icon: "bolt", versions: ["8", "7"], port: 6379 },
-  { id: "clickhouse", name: "ClickHouse", icon: "layers", versions: ["25.3", "24.8"], port: 9000 },
-  { id: "sqlite", name: "SQLite", icon: "code", versions: ["3.50"], port: 0 },
+  { id: "postgresql", name: "PostgreSQL", mark: "PG", versions: ["18", "17", "16"], port: 5432 },
+  { id: "mysql", name: "MySQL", mark: "My", versions: ["8.4"], port: 3306 },
+  { id: "mariadb", name: "MariaDB", mark: "Ma", versions: ["11.8", "11.4"], port: 3306 },
+  { id: "mongodb", name: "MongoDB", mark: "Mg", versions: ["8", "7"], port: 27017 },
+  { id: "redis", name: "Redis", mark: "Rd", versions: ["8", "7"], port: 6379 },
+  { id: "clickhouse", name: "ClickHouse", mark: "CH", versions: ["25.3", "24.8"], port: 9000 },
+  { id: "sqlite", name: "SQLite", mark: "SL", versions: ["3.50"], port: 0 },
 ];
 
 export default function DatabaseResource(props: { prepare: (config: StaticConfig, name: string) => void | Promise<void>; close: () => void }) {
@@ -55,7 +54,7 @@ export default function DatabaseResource(props: { prepare: (config: StaticConfig
         <For each={engines}>{entry =>
           <button type="button" class="database-engine-card" classList={{ selected: engine().id === entry.id }}
             aria-pressed={engine().id === entry.id} onClick={() => choose(entry)}>
-            <span class="database-engine-title"><Icon name={entry.icon} /><span class="database-engine-name">{entry.name}</span></span>
+            <span class="database-engine-title"><span class={"database-engine-mark is-" + entry.id} aria-hidden="true">{entry.mark}</span><span class="database-engine-name">{entry.name}</span></span>
             <Show when={engine().id === entry.id}><span class="database-engine-check"><Icon name="check" /></span></Show>
           </button>
         }</For>

@@ -102,6 +102,7 @@ export default function Users() {
     enabled: !!activity(),
   }));
   const items = createMemo(() => query.data?.items ?? []);
+  const activeAdmins = createMemo(() => items().filter(user => user.role === "admin" && !user.disabled).length);
 
   function openCreate() {
     setEmail(""); setRole("developer"); setMode("temporary"); setPassword(generatePassword());
@@ -162,7 +163,7 @@ export default function Users() {
     catch { setError("The password could not be copied"); }
   }
   return <section class="settings-section" id="users">
-    <div class="section-toolbar"><h2>Users</h2><Button small variant="primary" icon="plus" onClick={openCreate}>Add user</Button></div>
+    <div class="section-toolbar"><h2>Users</h2><Button variant="primary" icon="plus" onClick={openCreate}>Add user</Button></div>
     <Show when={error() && !creating() && !resetting()}><ErrorNotice message={error()} /></Show>
     <div class="table-tray users-tray">
       <table class="inventory-table users-table">
@@ -171,12 +172,15 @@ export default function Users() {
           <For each={items()}>{user => {
             const initial = user.email.slice(0, 1).toUpperCase();
             const signIns = () => user.identities?.length ?? 0;
+            const soleAdmin = () => user.role === "admin" && !user.disabled && activeAdmins() <= 1;
             return <tr>
               <td><span class="user-identity"><span class="avatar user-avatar">{initial}</span><span class="user-name"><strong>{user.email}</strong>
                 <Show when={user.disabled}><Status value="disabled" /></Show>
                 <Show when={!user.disabled && user.passwordChangeRequired}><Status value="warning" label="Set password" /></Show>
               </span></span></td>
               <td><select class="input role-select" aria-label={"Role for " + user.email} value={user.role}
+                disabled={soleAdmin()}
+                title={soleAdmin() ? "At least one active administrator is required" : undefined}
                 onChange={event => void updateRole(user, event.currentTarget.value)}>
                 <For each={roles}>{item => <option value={item.value}>{item.label}</option>}</For>
               </select></td>

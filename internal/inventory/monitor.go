@@ -3,8 +3,10 @@ package inventory
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,12 +23,13 @@ type Health struct {
 	Engine     engine.Info `json:"engine"`
 }
 type Monitor struct {
-	source  engine.Source
-	store   *store.Store
-	hub     *events.Hub
-	mu      sync.RWMutex
-	health  Health
-	refresh chan struct{}
+	source      engine.Source
+	store       *store.Store
+	hub         *events.Hub
+	mu          sync.RWMutex
+	health      Health
+	fingerprint string
+	refresh     chan struct{}
 }
 
 func New(source engine.Source, db *store.Store, hub *events.Hub) *Monitor {
@@ -40,7 +43,44 @@ func (m *Monitor) Trigger() {
 	}
 }
 
+func inventoryFingerprint(connected bool, errText string, info engine.Info, containers []store.Container) string {
+	type item struct {
+		ID            string `json:"id"`
+		Name          string `json:"name"`
+		ApplicationID string `json:"app"`
+		Service       string `json:"svc"`
+		Managed       bool   `json:"m"`
+		State         string `json:"st"`
+		Health        string `json:"h"`
+		Image         string `json:"img"`
+	}
+	rows := make([]item, len(containers))
+	for i, c := range containers {
+		rows[i] = item{ID: c.ID, Name: c.Name, ApplicationID: c.ApplicationID, Service: c.Service, Managed: c.Managed, State: c.State, Health: c.Health, Image: c.Image}
+	}
+	slices.SortFunc(rows, func(a, b item) int {
+		if a.ID < b.ID {
+			return -1
+		}
+		if a.ID > b.ID {
+			return 1
+		}
+		return 0
+	})
+	raw, _ := json.Marshal(struct {
+		Connected  bool        `json:"c"`
+		Error      string      `json:"e"`
+		Engine     engine.Info `json:"eng"`
+		Containers []item      `json:"rows"`
+	}{connected, errText, info, rows})
+	return string(raw)
+}
+
 func (m *Monitor) Reconcile(ctx context.Context) error {
+	return m.reconcile(ctx, false)
+}
+
+func (m *Monitor) reconcile(ctx context.Context, forcePublish bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	snapshot, err := m.source.Snapshot(ctx)
@@ -49,17 +89,24 @@ func (m *Monitor) Reconcile(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	m.health.CheckedAt = time.Now().Unix()
+	var fp string
 	if err != nil {
 		m.health.Connected = false
 		m.health.Error = "Docker is unavailable"
+		fp = inventoryFingerprint(false, m.health.Error, m.health.Engine, nil)
 	} else {
 		m.health.Connected = true
 		m.health.Error = ""
 		m.health.ObservedAt = time.Now().Unix()
 		m.health.Engine = snapshot.Info
+		fp = inventoryFingerprint(true, "", snapshot.Info, snapshot.Containers)
 	}
+	changed := forcePublish || fp != m.fingerprint
+	m.fingerprint = fp
 	m.mu.Unlock()
-	m.hub.Publish()
+	if changed {
+		m.hub.Publish()
+	}
 	return err
 }
 
@@ -104,7 +151,7 @@ func (m *Monitor) Run(ctx context.Context) {
 					slog.Debug("Docker reconciliation failed", "error", err)
 				}
 			case <-m.refresh:
-				if err := m.Reconcile(ctx); err != nil {
+				if err := m.reconcile(ctx, true); err != nil {
 					slog.Debug("Docker reconciliation failed", "error", err)
 				}
 			case <-periodic.C:

@@ -5,6 +5,7 @@ import { useAuth } from "../context";
 import type { Application, StaticConfig, Variable } from "../types";
 import { emptyVariable, formatEnvironment, looksLikeEnvironment, mergeEnvironment, parseEnvironment, parseEnvironmentFile, variableHasContent, variableScopeLabel, variableSignature, variablesForSave } from "../env";
 import { Button, ErrorNotice, IconButton } from "./Controls";
+import { Icon } from "./Icon";
 import EditorActions from "./EditorActions";
 import EnvEditor from "./EnvEditor";
 
@@ -23,7 +24,18 @@ export default function Variables(props: { application: Application; busy: boole
   const [error, setError] = createSignal(""), [saving, setSaving] = createSignal(false), [revealing, setRevealing] = createSignal(false);
   const [visible, setVisible] = createSignal<Record<number, boolean>>({}), [options, setOptions] = createSignal<Options>();
   const [view, setView] = createSignal<"table" | "editor">(props.embedded ? "table" : storedView(props.application.id));
+  const [search, setSearch] = createSignal("");
   const [text, setText] = createSignal<string>(), [editorError, setEditorError] = createSignal<{ message: string; line?: number }>();
+  const query = () => search().trim().toLowerCase();
+  const matches = (variable: Variable) => {
+    const q = query();
+    if (!q) return true;
+    return variable.name.toLowerCase().includes(q) || (!variable.secret && variable.value.toLowerCase().includes(q));
+  };
+  const hasMatches = createMemo(() => {
+    if (!query()) return true;
+    return items().some(v => variableHasContent(v) && matches(v));
+  });
   const editorText = () => text() ?? formatEnvironment(items());
   function chooseView(next: "table" | "editor") {
     if (next === view()) return;
@@ -132,10 +144,19 @@ export default function Variables(props: { application: Application; busy: boole
     finally { setSaving(false); }
   }
   return <Dynamic ref={(element: HTMLFormElement | HTMLDivElement) => { root = element; }} id={id} component={props.embedded ? "div" : "form"} onSubmit={props.embedded ? undefined : save} class="variables-panel" aria-label=".env">
-    <Show when={!props.embedded}><div class="variables-toolbar"><div class="segments" role="group" aria-label=".env view">
-      <button type="button" aria-pressed={view() === "table"} onClick={() => chooseView("table")}>Table</button>
-      <button type="button" aria-pressed={view() === "editor"} onClick={() => chooseView("editor")}>Editor</button>
-    </div></div></Show>
+    <Show when={!props.embedded}><div class="variables-toolbar">
+      <div class="segments" role="group" aria-label=".env view">
+        <button type="button" aria-pressed={view() === "table"} onClick={() => chooseView("table")}>Table</button>
+        <button type="button" aria-pressed={view() === "editor"} onClick={() => chooseView("editor")}>Editor</button>
+      </div>
+      <Show when={view() === "table"}>
+        <div class="search-field variables-search">
+          <Icon name="search" />
+          <input aria-label="Filter variables" placeholder="Filter variables" autocomplete="off" value={search()} onInput={e => setSearch(e.currentTarget.value)} />
+          <Show when={search()}><IconButton icon="close" label="Clear filter" ghost onClick={() => setSearch("")} /></Show>
+        </div>
+      </Show>
+    </div></Show>
     <Show when={error()}><ErrorNotice message={error()} /></Show>
     <Show when={view() === "editor"}>
       <Show when={editorError()}>{problem => <ErrorNotice message={problem().message} />}</Show>
@@ -143,7 +164,7 @@ export default function Variables(props: { application: Application; busy: boole
         <EnvEditor label=".env file" value={editorText()} invalidLine={editorError()?.line} change={editText} />
       </Show>
     </Show>
-    <div class="table-tray variables-tray" hidden={view() === "editor"}><div class="variables-header"><span>Name</span><span>Value</span><span class="variable-scope-heading">Scope</span><span class="sr-only">Options</span></div><div class="variables-body"><Index each={items()}>{(variable, index) => <div class="variable-row">
+    <div class="table-tray variables-tray" hidden={view() === "editor"}><div class="variables-header"><span>Name</span><span>Value</span><span class="variable-scope-heading">Scope</span><span class="sr-only">Options</span></div><div class="variables-body"><Index each={items()}>{(variable, index) => <div class="variable-row" hidden={!!query() && (!variableHasContent(variable()) || !matches(variable()))}>
       <input class="input mono env-name" aria-label={"Variable name " + (index + 1)} placeholder="NAME" value={variable().name} required={variableHasContent(variable())} pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength={128} autocomplete="off" autocapitalize="off" spellcheck={false} onPaste={event => paste(event, true)} onInput={event => update(index, { name: event.currentTarget.value, keepFrom: variable().keep ? variable().keepFrom || variable().name : undefined })} />
       <input class="input mono" aria-label={"Value for " + (variable().name || "variable " + (index + 1))} type={variable().secret && !visible()[index] ? "password" : "text"} value={variable().value} placeholder={variable().keep ? "••••••••" : "Value"} autocomplete="off" spellcheck={false} onPaste={event => paste(event, false)} onInput={event => update(index, { value: event.currentTarget.value, keep: false, keepFrom: undefined })} />
       <Show when={variableHasContent(variable())} fallback={<span class="variable-scope" />}>
@@ -155,12 +176,14 @@ export default function Variables(props: { application: Application; busy: boole
         </Show>
       </Show>
       <div class="variable-options"><Show when={variableHasContent(variable())}><IconButton icon="more" label={"Options for " + (variable().name || "variable " + (index + 1))} ghost aria-haspopup="dialog" aria-expanded={options()?.index === index} onClick={event => openOptions(index, event.currentTarget)} /></Show></div>
-    </div>}</Index></div></div>
-    <Show when={!props.embedded}><EditorActions docked={dirty()} revert={dirty() ? () => { setItems([...variablesForSave(props.application.config.variables ?? []), emptyVariable()]); setText(undefined); setEditorError(undefined); setVisible({}); if (view() === "editor") void revealAll(); setError(""); } : undefined}><Show when={!props.service&&(props.application.config.repository||props.application.config.localSource)}><Button variant="ghost" disabled={props.busy||saving()} onClick={()=>void findMissing()}>Find missing variables</Button></Show><Button type="submit" variant="primary" form={id} icon="deploy" disabled={props.busy || saving() || !dirty() || view() === "editor" && !!editorError()}>{saving() ? "Saving" : "Save and redeploy"}</Button></EditorActions></Show>
+    </div>}</Index>
+      <Show when={query() && !hasMatches()}><div class="variables-empty">No matching variables</div></Show>
+    </div></div>
+    <Show when={!props.embedded}><EditorActions docked={dirty()} measure="form" inlineWhenFits revert={dirty() ? () => { setItems([...variablesForSave(props.application.config.variables ?? []), emptyVariable()]); setText(undefined); setEditorError(undefined); setVisible({}); if (view() === "editor") void revealAll(); setError(""); } : undefined}><Show when={!props.service&&(props.application.config.repository||props.application.config.localSource)}><Button variant="ghost" disabled={props.busy||saving()} onClick={()=>void findMissing()}>Find missing variables</Button></Show><Button type="submit" variant="primary" form={id} icon="deploy" disabled={props.busy || saving() || !dirty() || view() === "editor" && !!editorError()}>{saving() ? "Saving" : "Save and redeploy"}</Button></EditorActions></Show>
     <Show when={options()}>{opened => <Portal><div ref={panel} class="variable-menu" role="dialog" aria-label={"Options for " + (items()[opened().index]?.name || "variable")} style={{ left: opened().left + "px", top: opened().top + "px" }}>
       <header class="variable-menu-heading"><strong>{items()[opened().index]?.name || "Variable"}</strong><IconButton icon="close" label="Close variable options" ghost onClick={() => closeOptions(true)} /></header>
       <label class="check-field"><input type="checkbox" checked={items()[opened().index]?.secret} onChange={event => update(opened().index, { secret: event.currentTarget.checked })} />Secret</label>
-      <div class="variable-menu-actions"><Show when={items()[opened().index]?.secret || (items()[opened().index]?.keep && !items()[opened().index]?.value)}><Button variant="ghost" icon="eye" disabled={revealing()} onClick={() => void reveal(opened().index)}>{visible()[opened().index] ? "Hide value" : "Reveal value"}</Button></Show><Button variant="ghost" icon="refresh" onClick={()=>generate(opened().index)}>Generate value</Button></div>
+      <div class="variable-menu-actions"><Show when={items()[opened().index]?.secret || (items()[opened().index]?.keep && !items()[opened().index]?.value)}><Button variant="ghost" icon={visible()[opened().index] ? "eye-off" : "eye"} disabled={revealing()} onClick={() => void reveal(opened().index)}>{visible()[opened().index] ? "Hide value" : "Reveal value"}</Button></Show><Button variant="ghost" icon="refresh" onClick={()=>generate(opened().index)}>Generate value</Button></div>
       <div class="variable-menu-delete"><Button variant="ghost" icon="trash" onClick={() => remove(opened().index)}>Remove variable</Button></div>
     </div></Portal>}</Show>
   </Dynamic>;

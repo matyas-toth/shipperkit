@@ -39,11 +39,12 @@ export function MetricChart(props: {
     if (!values.length) return `${props.label} has no samples yet`;
     return `${props.label} 24 hour range, ${Math.round(Math.min(...values))} to ${Math.round(Math.max(...values))} percent`;
   };
+  const isStatus = () => !/^\d+%$/.test(props.value.trim());
   return (
     <section class="metric-chart" classList={{ warning: props.state === "warning", critical: props.state === "critical" }}>
       <header>
         <span>{props.label}</span>
-        <strong>{props.value}</strong>
+        <strong classList={{ "is-status": isStatus() }}>{props.value}</strong>
       </header>
       <svg class="metric-chart-plot" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={summary()} preserveAspectRatio="none">
         <line class="metric-chart-guide" x1="0" x2={width} y1={height / 2} y2={height / 2} />

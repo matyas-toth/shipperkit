@@ -78,16 +78,18 @@ export default function DatabaseOverview(props: {
       <dl class="settings-group database-facts">
         <div class="setting-row"><dt>Engine</dt><dd>{engineNames[database()?.engine ?? ""] ?? database()?.engine} {database()?.version}</dd></div>
         <div class="setting-row"><dt>Storage</dt><dd>Persistent volume</dd></div>
-        <div class="setting-row"><dt>Public access</dt><dd class="database-public-access"><Show when={database()?.engine !== "sqlite"} fallback={publicAccess()}><button type="button" class="fact-link" classList={{ mono: publicAccess() !== "None" }} onClick={props.openNetworking}>{publicAccess()}</button></Show></dd></div>
+        <div class="setting-row"><dt>Public access</dt><dd class="database-public-access"><Show when={database()?.engine !== "sqlite"} fallback={publicAccess()}><button type="button" class="fact-link" classList={{ mono: publicAccess() !== "None" }} onClick={props.openNetworking}><span>{publicAccess()}</span><Icon name="chevron" /></button></Show></dd></div>
         <Show when={container()}>{value => <div class="setting-row"><dt>Container</dt><dd class="database-container-fact"><span class="mono">{value().name}</span></dd></div>}</Show>
       </dl>
     </aside>
     <section class="database-backup-strip">
       <span class="database-strip-icon"><Icon name="clock" /></span>
-      <div class="database-strip-main"><strong>{plan()?.enabled !== false && plan() ? plan()!.name : "Daily backup"}</strong>
-        <span>{backupDetail() || "Scheduled backup"}</span></div>
+      <div class="database-strip-main">
+        <strong>{plan() ? plan()!.name : "No scheduled backups"}</strong>
+        <Show when={backupDetail()}><span>{backupDetail()}</span></Show>
+      </div>
       <Show when={latestRun()}>{run => <div class="database-strip-state"><Status value={run().state} label={run().state === "succeeded" ? "Backed up" : run().state === "failed" ? "Failed" : "Running"} /></div>}</Show>
-      <Button small variant="ghost" onClick={props.openBackups}>View backups<Icon name="chevron" /></Button>
+      <Button small variant="ghost" onClick={props.openBackups}>{plan() ? "View backups" : "Configure backups"}<Icon name="chevron" /></Button>
     </section>
   </div>;
 }

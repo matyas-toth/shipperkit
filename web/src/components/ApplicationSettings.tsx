@@ -43,6 +43,7 @@ export default function ApplicationSettings(props: {
   services?: string[];
   showSource?: boolean;
   section?: string;
+  selectSection?: (section: string) => void;
   busy: boolean;
   save: (config: StaticConfig) => Promise<boolean | void>;
   rename: (name: string) => Promise<void>;
@@ -57,7 +58,11 @@ export default function ApplicationSettings(props: {
   const [confirm, setConfirm] = createSignal(false);
   const inlineCompose = () => config.method === "compose" && config.composeSource === "paste";
   const requested = () => areas.find(item => item.id === props.section)?.id;
-  const [area, setArea] = createSignal<SettingsArea>(requested() ?? (props.showSource || inlineCompose() ? "source" : "general"));
+  const [area, setArea] = createSignal<SettingsArea>(requested() ?? (props.showSource ? "source" : "general"));
+  function chooseArea(next: SettingsArea) {
+    setArea(next);
+    props.selectSection?.(next);
+  }
   // A managed database keeps its engine's image, storage and commands.
   const database = () => !!props.application.config.database;
   const visibleAreas = () => database()
@@ -98,11 +103,11 @@ export default function ApplicationSettings(props: {
   return <div class="application-settings">
     <div class="app-settings-workspace">
       <nav class="app-settings-navigation" aria-label="Application settings sections">
-        <For each={visibleAreas()}>{item => <button type="button" aria-current={area() === item.id ? "page" : undefined} onClick={() => setArea(item.id)}>
+        <For each={visibleAreas()}>{item => <button type="button" aria-current={area() === item.id ? "page" : undefined} onClick={() => chooseArea(item.id)}>
           <Icon name={item.icon} />{item.label}
         </button>}</For>
       </nav>
-      <select class="input app-settings-select" aria-label="Application settings section" value={area()} onChange={e => setArea(e.currentTarget.value as SettingsArea)}>
+      <select class="input app-settings-select" aria-label="Application settings section" value={area()} onChange={e => chooseArea(e.currentTarget.value as SettingsArea)}>
         <For each={visibleAreas()}>{item => <option value={item.id}>{item.label}</option>}</For>
       </select>
       <div class="app-settings-main">
@@ -116,7 +121,7 @@ export default function ApplicationSettings(props: {
           <div class="app-settings-secondary">
             <Disclosure label="Danger zone" icon="warning" class="delete-section">
               <div class="app-settings-disclosure-body">
-                <Button icon="trash" class="danger-button" disabled={props.busy} onClick={() => setConfirm(true)}>Delete application</Button>
+                <Button icon="trash" class="danger-button" disabled={props.busy} onClick={() => setConfirm(true)}>{database() ? "Delete database" : "Delete application"}</Button>
               </div>
             </Disclosure>
           </div>
@@ -162,13 +167,15 @@ export default function ApplicationSettings(props: {
         </form>
       </div>
     </div>
-    <Show when={confirm()}><DeleteDialog name={props.application.name} close={() => setConfirm(false)} remove={props.remove} /></Show>
+    <Show when={confirm()}><DeleteDialog name={props.application.name} database={database()} close={() => setConfirm(false)} remove={props.remove} /></Show>
   </div>;
 }
-function DeleteDialog(props: { name: string; close: () => void; remove: () => Promise<void> }) {
+function DeleteDialog(props: { name: string; database?: boolean; close: () => void; remove: () => Promise<void> }) {
   const [value, setValue] = createSignal(""), [busy, setBusy] = createSignal(false), [error, setError] = createSignal("");
   let panel!: HTMLDivElement, input!: HTMLInputElement;const previous = document.activeElement as HTMLElement | null;
   onMount(() => { input.focus(); const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy()) props.close(); if (e.key === "Tab") { const nodes = Array.from(panel.querySelectorAll<HTMLElement>("button:not(:disabled),input")); const first = nodes[0], last = nodes[nodes.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } } };document.addEventListener("keydown", key);onCleanup(() => { document.removeEventListener("keydown", key); previous?.focus(); }); });
   async function remove(e: SubmitEvent) { e.preventDefault(); if (value() !== props.name || busy()) return; setBusy(true);try { await props.remove(); props.close(); } catch (e) { setError((e as Error).message); }finally { setBusy(false); } }
-  return <Portal><div class="drawer-scrim" onClick={() => { if (!busy()) props.close(); }} /><div ref={panel} class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title"><header><h2 id="delete-title">Delete {props.name}?</h2><IconButton icon="close" label="Close deletion" ghost disabled={busy()} onClick={props.close} /></header><p>Deleting removes its containers and keeps its images. Its volumes stay listed under Recovery in Settings.</p><form onSubmit={remove}><Show when={error()}><ErrorNotice message={error()} /></Show><div class="form-fields"><label for="confirm-name">Application name</label><input ref={input} id="confirm-name" class="input" value={value()} onInput={e => setValue(e.currentTarget.value)} autocomplete="off" /></div><div class="form-actions"><Button variant="ghost" disabled={busy()} onClick={props.close}>Cancel</Button><Button type="submit" class="danger-button" icon="trash" disabled={busy() || value() !== props.name}>{busy() ? "Deleting application" : "Delete application"}</Button></div></form></div></Portal>;
+  const noun = () => props.database ? "database" : "application";
+  const label = () => props.database ? "Database name" : "Application name";
+  return <Portal><div class="drawer-scrim" onClick={() => { if (!busy()) props.close(); }} /><div ref={panel} class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title"><header><h2 id="delete-title">Delete {props.name}?</h2><IconButton icon="close" label="Close deletion" ghost disabled={busy()} onClick={props.close} /></header><p>Deleting removes its containers and keeps its images. Its volumes stay listed under Recovery in Settings.</p><form onSubmit={remove}><Show when={error()}><ErrorNotice message={error()} /></Show><div class="form-fields"><label for="confirm-name">{label()}</label><input ref={input} id="confirm-name" class="input" value={value()} onInput={e => setValue(e.currentTarget.value)} autocomplete="off" /></div><div class="form-actions"><Button variant="ghost" disabled={busy()} onClick={props.close}>Cancel</Button><Button type="submit" class="danger-button" icon="trash" disabled={busy() || value() !== props.name}>{busy() ? `Deleting ${noun()}` : `Delete ${noun()}`}</Button></div></form></div></Portal>;
 }

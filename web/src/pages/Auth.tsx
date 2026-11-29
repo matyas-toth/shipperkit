@@ -29,11 +29,11 @@ const authErrors: Record<string, string> = {
 };
 
 export default function AuthPage(props: { setup: boolean; onAuthenticated: (session: Session) => void; refreshSession: () => Promise<unknown> }) {
-  createEffect(() => { document.title = (props.setup ? "Create administrator" : "Sign in") + " | Shipper"; });
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
   const [token, setToken] = createSignal("");
   const [visible, setVisible] = createSignal(false);
+  const [tokenVisible, setTokenVisible] = createSignal(false);
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal("");
   const [callbackError, setCallbackError] = createSignal("");
@@ -43,6 +43,10 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
   const [restoring, setRestoring] = createSignal(false);
   let poll = 0;
   onCleanup(() => window.clearInterval(poll));
+  const restoreMode = () => props.setup && mode() === "restore";
+  createEffect(() => {
+    document.title = (restoreMode() ? "Restore Shipper" : props.setup ? "Create administrator" : "Sign in") + " | Shipper";
+  });
 
   const methods = createQuery(() => ({
     queryKey: ["auth-methods"],
@@ -61,7 +65,6 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
   });
   const providers = createMemo(() => providerNames.filter(provider => methods.data?.[provider.id]));
   const hasMethods = createMemo(() => props.setup || !!methods.data?.password || providers().length > 0);
-  const restoreMode = () => props.setup && mode() === "restore";
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -164,10 +167,11 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
             <div class="form-fields">
               <Show when={props.setup}>
                 <label class="auth-label" for="setup-token">Setup token</label>
-                <div class="auth-field">
+                <div class="auth-field password-field">
                   <Icon name="key" />
-                  <input id="setup-token" name="setupToken" class="input" type="password" autocomplete="off" required
+                  <input id="setup-token" name="setupToken" class="input" type={tokenVisible() ? "text" : "password"} autocomplete="off" required
                     value={token()} onInput={event => setToken(event.currentTarget.value)} />
+                  <IconButton icon={tokenVisible() ? "eye-off" : "eye"} label={tokenVisible() ? "Hide setup token" : "Show setup token"} ghost onClick={() => setTokenVisible(!tokenVisible())} />
                 </div>
               </Show>
               <Show when={!restoreMode()}>
@@ -181,9 +185,10 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
                 <div class="auth-field password-field">
                   <Icon name="lock" />
                   <input id="password" name="password" class="input" type={visible() ? "text" : "password"}
-                    autocomplete={props.setup ? "new-password" : "current-password"} minlength={props.setup ? 12 : undefined} maxlength={72} required
+                    autocomplete={props.setup ? "new-password" : "current-password"} minlength={props.setup ? 12 : undefined} maxlength={72}
+                    placeholder={props.setup ? "At least 12 characters" : undefined} required
                     value={password()} onInput={event => setPassword(event.currentTarget.value)} />
-                  <IconButton icon="eye" label={visible() ? "Hide password" : "Show password"} ghost onClick={() => setVisible(!visible())} />
+                  <IconButton icon={visible() ? "eye-off" : "eye"} label={visible() ? "Hide password" : "Show password"} ghost onClick={() => setVisible(!visible())} />
                 </div>
               </Show>
               <Show when={restoreMode()}>

@@ -9,7 +9,7 @@ import { Button, ErrorNotice, IconButton, Status } from "./Controls";
 import { Icon } from "./Icon";
 import type { DeploymentDiagnosis, DiagnosisAction } from "../types";
 
-export default function DiagnosisDrawer(props: { applicationId: string; deploymentId: string; close: () => void }) {
+export default function DiagnosisDrawer(props: { applicationId: string; deploymentId: string; database?: boolean; close: () => void }) {
   const auth = useAuth();
   const navigate = useNavigate();
   const canEdit = () => auth.session()?.user?.role !== "viewer";
@@ -18,6 +18,8 @@ export default function DiagnosisDrawer(props: { applicationId: string; deployme
   const [error, setError] = createSignal("");
   let panel!: HTMLDivElement;
   let closeButton!: HTMLButtonElement;
+  let copyTimer = 0;
+  onCleanup(() => window.clearTimeout(copyTimer));
   const previous = document.activeElement as HTMLElement | null;
   const query = createQuery(() => ({
     queryKey: ["applications", props.applicationId, "deployments", props.deploymentId, "diagnosis"],
@@ -34,6 +36,20 @@ export default function DiagnosisDrawer(props: { applicationId: string; deployme
   const layerLabel = (layer: string) => layer === "daemon" ? "Docker" : layer === "readiness" ? "Readiness" : layer.charAt(0).toUpperCase() + layer.slice(1);
   const serviceLogs = () => (diagnosis()?.logs ?? []).filter(group => group.service && group.lines.length);
   const deploymentLogs = () => (diagnosis()?.logs ?? []).filter(group => !group.service).flatMap(group => group.lines).slice(-20);
+  const uniqueEvidence = (detail: string | undefined, lines: string[]) => {
+    const base = (detail ?? "").trim();
+    if (!base) return lines;
+    return lines.filter(line => {
+      const cleaned = line.trim().replace(/[…\.]+$/, "");
+      return cleaned && !base.startsWith(cleaned) && !cleaned.startsWith(base);
+    });
+  };
+  const visibleActions = (actions: DiagnosisAction[]) =>
+    actions.filter(next => {
+      if (next.kind === "retry" && !canEdit()) return false;
+      if (props.database && next.kind === "navigate" && /[?&]tab=(env|variables|domains)(?:&|$)/.test(next.target)) return false;
+      return true;
+    });
   onMount(() => {
     closeButton.focus();
     const keyboard = (event: KeyboardEvent) => {
@@ -53,6 +69,8 @@ export default function DiagnosisDrawer(props: { applicationId: string; deployme
       await navigator.clipboard.writeText(JSON.stringify(diagnosis(), null, 2));
       setCopied(true);
       setError("");
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setError("The diagnosis could not be copied");
     }
@@ -104,8 +122,8 @@ export default function DiagnosisDrawer(props: { applicationId: string; deployme
             </div>
             <h3>{value().cause.summary}</h3>
             <Show when={value().cause.detail}><p>{value().cause.detail}</p></Show>
-            <Show when={value().cause.evidence.length}>
-              <ul class="diagnosis-evidence"><For each={value().cause.evidence}>{line => <li>{line}</li>}</For></ul>
+            <Show when={uniqueEvidence(value().cause.detail, value().cause.evidence).length}>
+              <ul class="diagnosis-evidence"><For each={uniqueEvidence(value().cause.detail, value().cause.evidence)}>{line => <li>{line}</li>}</For></ul>
             </Show>
           </section>
           <section class="diagnosis-section">
@@ -157,12 +175,12 @@ export default function DiagnosisDrawer(props: { applicationId: string; deployme
           </Show>
           <Show when={value().unknowns.length}>
             <details class="diagnosis-unknowns">
-              <summary>Not measured</summary>
+              <summary>Unmeasured checks ({value().unknowns.length})</summary>
               <ul><For each={value().unknowns}>{line => <li>{line}</li>}</For></ul>
             </details>
           </Show>
           <div class="diagnosis-actions">
-            <For each={value().nextActions}>{next => <Show when={next.kind !== "retry" || canEdit()}><Button small={next.kind === "copy"} variant={next.kind === "retry" ? "primary" : "neutral"} disabled={busy()} onClick={() => void action(next)}>{next.label}</Button></Show>}</For>
+            <For each={visibleActions(value().nextActions)}>{next => <Button variant={next.kind === "retry" ? "primary" : "neutral"} disabled={busy()} onClick={() => void action(next)}>{next.kind === "copy" && copied() ? "Copied" : next.label}</Button>}</For>
           </div>
           <div class="diagnosis-footer">
             <Button small variant="ghost" icon="download" onClick={download}>Download</Button>

@@ -20,6 +20,7 @@ export default function Shell(props: RouteSectionProps) {
   const updates = createQuery(() => ({ queryKey: ["updates"], queryFn: () => api<UpdateState>("/updates"), staleTime: 15_000, refetchInterval: 30_000 }));
   const [editorActions, setEditorActions] = createSignal<HTMLDivElement>();
   const [live, setLive] = createSignal(false);
+  const [connectedOnce, setConnectedOnce] = createSignal(false);
   const [menu, setMenu] = createSignal(false);
   const [refreshing, setRefreshing] = createSignal(false);
   const [actionError, setActionError] = createSignal("");
@@ -82,21 +83,36 @@ export default function Shell(props: RouteSectionProps) {
   let accountButton!: HTMLButtonElement;
   let menuElement!: HTMLDivElement;
   let stream: EventSource | undefined;
+  let invalidateTimer = 0;
   const invalidate = () => {
-    void client.invalidateQueries({ queryKey: ["inventory"] });
-    void client.invalidateQueries({ queryKey: ["system"] });
-    void client.invalidateQueries({ queryKey: ["applications"] });
-    void client.invalidateQueries({ queryKey: ["deployment-logs"] });
+    if (invalidateTimer) return;
+    invalidateTimer = window.setTimeout(() => {
+      invalidateTimer = 0;
+      void client.invalidateQueries({ queryKey: ["inventory"] });
+      if (location.pathname === "/system") void client.invalidateQueries({ queryKey: ["system"] });
+      if (location.pathname.startsWith("/applications/")) {
+        void client.invalidateQueries({ queryKey: ["applications"] });
+        void client.invalidateQueries({ queryKey: ["deployment-logs"] });
+      }
+    }, 300);
   };
   const closeMenu = () => { setMenu(false); accountButton?.focus(); };
   onMount(() => {
     stream = new EventSource("/api/events");
-    stream.onopen = () => { setLive(true); void client.invalidateQueries({ queryKey: ["session"] }); invalidate(); };
+    stream.onopen = () => { setLive(true); setConnectedOnce(true); void client.invalidateQueries({ queryKey: ["session"] }); invalidate(); };
     stream.addEventListener("inventory", invalidate);
     stream.onerror = () => { setLive(false); void client.invalidateQueries({ queryKey: ["session"] }); };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && menu()) closeMenu();
-      if (event.key === "/" && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) {
+      const target = event.target as HTMLElement | null;
+      if (
+        event.key === "/" &&
+        !event.ctrlKey && !event.metaKey && !event.altKey &&
+        !(target instanceof HTMLInputElement) &&
+        !(target instanceof HTMLTextAreaElement) &&
+        !(target instanceof HTMLSelectElement) &&
+        !target?.isContentEditable
+      ) {
         event.preventDefault(); focusSearch();
       }
     };
@@ -105,7 +121,7 @@ export default function Shell(props: RouteSectionProps) {
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", outside);
-    onCleanup(() => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", outside); });
+    onCleanup(() => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", outside); window.clearTimeout(invalidateTimer); });
   });
   onCleanup(() => stream?.close());
   function focusSearch() {
@@ -136,6 +152,11 @@ export default function Shell(props: RouteSectionProps) {
           <A href={updateBadge() ? "/settings#updates" : "/settings"} activeClass="active" class="nav-link"><Icon name="settings" />Settings<Show when={updateBadge()}><span class="nav-update-badge" title={updates.data?.available ? "Update to " + updates.data.available.version : "Update available"}>Update</span></Show><Show when={updating()}><span class="nav-update-badge is-updating" title="Shipper is updating">Updating</span></Show></A>
         </nav>
         <div class="topbar-actions">
+          <Show when={connectedOnce() && !live()}>
+            <span class="topbar-connection" role="status" title="Live updates disconnected. Reconnecting automatically.">
+              <span class="status-dot" />Reconnecting
+            </span>
+          </Show>
           <a class="button ghost topbar-discord" href={DISCORD_URL} target="_blank" rel="noreferrer"><Icon name="discord" />Join Discord</a>
           <IconButton icon="search" label="Search applications" class="topbar-search" ghost onClick={focusSearch} />
           <div class="account">

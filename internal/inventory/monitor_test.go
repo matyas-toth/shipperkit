@@ -87,3 +87,49 @@ func TestDockerEventsTriggerReconciliation(t *testing.T) {
 	}
 	t.Fatal("event-driven state did not reach SQLite")
 }
+
+func TestNoOpReconciliationSuppressesSSEPublish(t *testing.T) {
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	hub := events.New()
+	sub, unsub, ok := hub.Subscribe()
+	if !ok {
+		t.Fatal("failed to subscribe to hub")
+	}
+	defer unsub()
+	<-sub // drain initial revision event
+	source := &fakeSource{items: []store.Container{{ID: "a", Name: "api", State: "running", Status: "Up 1 minute", Ports: []store.Port{}}}}
+	monitor := New(source, db, hub)
+	ctx := context.Background()
+	if err = monitor.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-sub:
+	default:
+		t.Fatal("expected initial reconcile to publish an event")
+	}
+	// Changing only the volatile uptime status string must not publish another SSE event.
+	source.items[0].Status = "Up 2 minutes"
+	if err = monitor.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-sub:
+		t.Fatal("no-op reconcile unexpectedly published an SSE event")
+	default:
+	}
+	// A real state transition must publish.
+	source.items[0].State = "exited"
+	if err = monitor.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-sub:
+	default:
+		t.Fatal("expected state change reconcile to publish an event")
+	}
+}

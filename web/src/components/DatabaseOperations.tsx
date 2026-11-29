@@ -53,12 +53,12 @@ export default function DatabaseOperations(props: { application: Application; op
     <div class="section-toolbar"><h2>Operations</h2></div>
     <div class="database-operation-grid">
       <Show when={props.openTerminal}>
-        <button type="button" class="database-operation" onClick={() => props.openTerminal?.()}>
+        <button type="button" class="database-operation" disabled={!props.application.activeDeploymentId} title={!props.application.activeDeploymentId ? "Deploy the database to open a terminal" : undefined} onClick={() => props.openTerminal?.()}>
           <Icon name="terminal" /><span>Open terminal</span>
         </button>
       </Show>
       <Show when={supportsImport()}>
-        <button type="button" class="database-operation" disabled={busy() || !props.application.activeDeploymentId} onClick={() => void showImport()}>
+        <button type="button" class="database-operation" disabled={busy() || !props.application.activeDeploymentId} title={!props.application.activeDeploymentId ? "Deploy the database first" : undefined} onClick={() => void showImport()}>
           <Icon name="upload" /><span>{importLabel()}</span>
         </button>
       </Show>
