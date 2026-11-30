@@ -71,8 +71,11 @@ export default function ApplicationSettings(props: {
   const hasSavedCompose = () => props.application.config.composeSource === "paste" &&
     !!(props.application.config.composeKeep || props.application.config.composeHasValue);
   const composeEdited = () => inlineCompose() && (config.composeKeep === false && hasSavedCompose() || !!config.composeYAML);
+  const hasSavedInline = () => props.application.config.method === "inline" &&
+    !!(props.application.config.inlineKeep || props.application.config.inlineHasValue);
+  const inlineEdited = () => config.method === "inline" && (config.inlineKeep === false && hasSavedInline() || !!config.inlineDockerfile);
   const savedFingerprint = createMemo(() => configFingerprint(normalizedConfig(props.application.config)));
-  const configDirty = createMemo(() => composeEdited() || configFingerprint(config) !== savedFingerprint());
+  const configDirty = createMemo(() => composeEdited() || inlineEdited() || configFingerprint(config) !== savedFingerprint());
   const renamed = () => !!name().trim() && name().trim() !== props.application.name;
   const dirty = () => configDirty() || renamed();
   createEffect(() => { if (props.showSource) setArea("source"); else { const next = requested(); if (next) setArea(next); } });
