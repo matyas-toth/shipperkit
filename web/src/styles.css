@@ -10778,6 +10778,12 @@ body:has(.confirm-dialog) .page-actions {
   }
 }
 
+@media (width < 48rem) {
+  .app-heading .heading-actions > .button {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .app-context .app-heading {
     flex-wrap: nowrap;
@@ -10798,9 +10804,6 @@ body:has(.confirm-dialog) .page-actions {
     width: auto;
     margin-left: auto;
     flex: none;
-  }
-  .app-heading .heading-actions > .button {
-    display: none;
   }
   .database-connection-controls .button:not(.icon-button) {
     flex: 1;
