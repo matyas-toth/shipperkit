@@ -9099,7 +9099,7 @@ h3 {
   color: var(--text);
 }
 
-.variables-panel > .form-actions > :first-child {
+.variables-panel > .form-actions > :first-child:not(:last-child) {
   margin-inline-end: auto;
 }
 
