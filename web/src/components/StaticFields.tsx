@@ -1,4 +1,4 @@
-import { For, Show, createSignal, createUniqueId } from "solid-js";
+import { For, Show, createEffect, createSignal, createUniqueId, on } from "solid-js";
 import type { StaticConfig } from "../types";
 import BuildMethod from "./BuildMethod";
 import ComposeFields from "./ComposeFields";
@@ -18,12 +18,17 @@ const editSources: readonly Choice<EditSource>[] = [
   { value: "paste", label: "Inline Docker Compose", icon: "layers" },
 ];
 
+function deriveSource(config: StaticConfig): EditSource {
+  return config.method === "image" ? "image" : config.method === "inline" ? "inline" :
+    config.localSource ? "local" : config.composeSource === "paste" ? "paste" : "git";
+}
+
 export const emptyConfig = (): StaticConfig => ({ sourceId:"",repositoryId:0,autoDeploy:{enabled:false,supersede:true,paths:[]},image:"",registryId:"",inlineDockerfile:"",repository: "", branch: "", publishDirectory: ".", routing: "files", htaccess: false, domain: "", https: false, method: "auto", rootDirectory: ".", dockerfile: "Dockerfile", installCommand: "", buildCommand: "", startCommand: "", port: 0, healthPath: "/", variables: [], volumes: [], memoryMB: 512, composeSource: "git", composeFile: "compose.yaml", composeYAML: "", services: [] });
 export function normalizedConfig(config?: Partial<StaticConfig>): StaticConfig { const method = config?.method || "static";return { ...emptyConfig(), ...config, method, rootDirectory: config?.rootDirectory || ".", dockerfile: config?.dockerfile || "Dockerfile", healthPath: config?.healthPath || "/", publishDirectory: config?.publishDirectory || ".", routing: config?.routing || "files", memoryMB: config?.memoryMB || (method === "static" ? 128 : 512), variables: config?.variables ?? [], volumes: config?.volumes ?? [] }; }
-export default function StaticFields(props: ConfigFields & { applicationId: string; expanded: boolean; hasSavedCompose: boolean }) {
+export default function StaticFields(props: ConfigFields & { applicationId: string; expanded: boolean; hasSavedCompose: boolean; resetKey?: number }) {
   const sourceId = createUniqueId();
-  const [source, setSource] = createSignal<EditSource>(props.config.method === "image" ? "image" : props.config.method === "inline" ? "inline" :
-    props.config.localSource ? "local" : props.config.composeSource === "paste" ? "paste" : "git");
+  const [source, setSource] = createSignal<EditSource>(deriveSource(props.config));
+  createEffect(on(() => props.resetKey, () => setSource(deriveSource(props.config)), { defer: true }));
   const connections = useConnections();
   const gitConnections = () => connections.data?.items.filter(c => c.kind !== "registry") ?? [];
   const compose = () => props.config.method === "compose";

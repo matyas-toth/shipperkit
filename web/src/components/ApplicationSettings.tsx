@@ -56,6 +56,7 @@ export default function ApplicationSettings(props: {
   const [error, setError] = createSignal("");
   const [reviewing, setReviewing] = createSignal(false);
   const [confirm, setConfirm] = createSignal(false);
+  const [resetKey, setResetKey] = createSignal(0);
   const inlineCompose = () => config.method === "compose" && config.composeSource === "paste";
   const requested = () => areas.find(item => item.id === props.section)?.id;
   const [area, setArea] = createSignal<SettingsArea>(requested() ?? (props.showSource ? "source" : "general"));
@@ -79,7 +80,7 @@ export default function ApplicationSettings(props: {
   const renamed = () => !!name().trim() && name().trim() !== props.application.name;
   const dirty = () => configDirty() || renamed();
   createEffect(() => { if (props.showSource) setArea("source"); else { const next = requested(); if (next) setArea(next); } });
-  function revert() { setConfig(reconcile(editableConfig(props.application.config))); setName(props.application.name); setError(""); }
+  function revert() { setConfig(reconcile(editableConfig(props.application.config))); setName(props.application.name); setError(""); setResetKey(n => n + 1); }
   async function save(e: SubmitEvent) {
     e.preventDefault();
     if (props.busy || reviewing() || !dirty()) return;
@@ -134,7 +135,7 @@ export default function ApplicationSettings(props: {
             <h3>Source and build</h3>
             <div class="form-fields app-settings-fields">
               <StaticFields config={config} change={(key, value) => setConfig(key, value as never)} applicationId={props.application.id}
-                expanded={area() === "source"} hasSavedCompose={hasSavedCompose()} />
+                expanded={area() === "source"} hasSavedCompose={hasSavedCompose()} resetKey={resetKey()} />
             </div>
           </section>
           <Show when={config.method !== "compose"}>
