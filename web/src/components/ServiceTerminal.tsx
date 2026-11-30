@@ -162,7 +162,7 @@ export default function ServiceTerminal(props: { application: Application; conta
         <div class="terminal-audit-row" classList={{ "single-container": containers().length <= 1 }}>
           <span class="terminal-audit-event" data-event={entry.event}>{auditLabel(entry)}<Show when={currentId() === entry.sessionId}><span class="terminal-audit-current">Current</span></Show></span>
           <Show when={containers().length > 1}><code>{containerName(entry.containerId)}</code></Show>
-          <Show when={auditReason(entry) || auditDuration(entry)}><span class="terminal-audit-reason">{[auditReason(entry), auditDuration(entry)].filter(Boolean).join(" · ")}</span></Show>
+          <span class="terminal-audit-reason">{[auditReason(entry), auditDuration(entry)].filter(Boolean).join(" · ")}</span>
           <time datetime={new Date(entry.createdAt * 1000).toISOString()}>{operationTime(entry.createdAt)}</time>
         </div>
       }</For></div>
