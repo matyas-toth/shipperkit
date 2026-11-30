@@ -5,21 +5,21 @@ import { QueryClient, QueryClientProvider, createQuery } from "@tanstack/solid-q
 import { api, post, APIError } from "./api";
 import { AuthContext, useAuth } from "./context";
 import type { Session } from "./types";
-import AuthPage from "./pages/Auth";
-import FactorGate from "./pages/FactorGate";
 import Shell from "./components/Shell";
 import SelectMenu from "./components/SelectMenu";
 import { keepSelectValues } from "./selectValue";
 
 keepSelectValues();
 import Applications from "./pages/Applications";
-import Settings from "./pages/Settings";
-import System from "./pages/System";
-import Application from "./pages/Application";
-import CliAuthorize from "./pages/CliAuthorize";
+import AuthPage from "./pages/Auth";
 import { ErrorNotice } from "./components/Controls";
 import "./styles.css";
 
+const FactorGate = lazy(() => import("./pages/FactorGate"));
+const Settings = lazy(() => import("./pages/Settings"));
+const System = lazy(() => import("./pages/System"));
+const Application = lazy(() => import("./pages/Application"));
+const CliAuthorize = lazy(() => import("./pages/CliAuthorize"));
 const NewApplication = lazy(() => import("./pages/NewApplication"));
 
 const queryClient = new QueryClient({

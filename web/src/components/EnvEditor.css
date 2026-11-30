@@ -1,9 +1,4 @@
-/* The .env view switch and the file editor. */
-.variables-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
-}
+/* The .env file editor. */
 .variables-tray[hidden] {
   display: none;
 }
