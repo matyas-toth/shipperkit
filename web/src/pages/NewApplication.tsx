@@ -62,7 +62,7 @@ export default function NewApplication() {
   const [name, setName] = createSignal("");
   const [databaseOpen, setDatabaseOpen] = createSignal(params.view === "database");
   const [manual, setManual] = createSignal(params.view === "manual");
-  const [libraryOpen, setLibraryOpen] = createSignal(params.view === "library");
+  const [libraryOpen, setLibraryOpen] = createSignal(params.library === "1");
   const connections = useConnections();
   const githubAccounts = createMemo(() => connections.data?.items.filter(c => c.kind === "github_app" || c.kind === "github_token") ?? []);
   const [step, setStep] = createSignal<Step>("source");
@@ -144,7 +144,7 @@ export default function NewApplication() {
     const stepParam = typeof params.step === "string" ? params.step : "";
     batch(() => {
       setDatabaseOpen(view === "database");
-      setLibraryOpen(view === "library");
+      setLibraryOpen(params.library === "1");
       setManual(view === "manual");
       if (stepParam === "configure") setStep("configure");
       else if (stepParam === "review" && review()) setStep("review");
@@ -152,10 +152,10 @@ export default function NewApplication() {
     });
   });
 
-  function openDatabase() { setError(""); setParams({ view: "database", step: undefined }); }
-  function closeDatabase() { setError(""); setParams({ view: undefined, step: undefined }); }
-  function openLibrary() { setError(""); setParams({ view: "library", step: undefined }); }
-  function closeLibrary() { setParams({ view: manual() ? "manual" : undefined, step: manual() && step() !== "source" ? step() : undefined }); }
+  function openDatabase() { setError(""); setParams({ view: "database", step: undefined, library: undefined }); }
+  function closeDatabase() { setError(""); setParams({ view: undefined, step: undefined, library: undefined }); }
+  function openLibrary() { setError(""); setParams({ library: "1" }); }
+  function closeLibrary() { setParams({ library: undefined }); }
 
   async function prepareDatabase(value: StaticConfig, databaseName: string) {
     batch(() => { chooseSource("image"); setConfig(reconcile(value)); setName(databaseName); });

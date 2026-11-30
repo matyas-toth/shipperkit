@@ -37,9 +37,9 @@ export default function Notifications() {
     <Show when={error() || settings.error}><ErrorNotice message={error() || settings.error!.message} /></Show>
     <Show when={config()} fallback={<span class="loading-line" aria-label="Loading notifications" />}>{c => <form onSubmit={save} class="notification-editor">
       <div class="update-auto-row">
-        <strong>Enable notifications</strong>
+        <strong>Enabled</strong>
         <label class="update-switch">
-          <input type="checkbox" role="switch" aria-label="Enable notifications" checked={c().enabled} disabled={busy()} onChange={e => change({ enabled: e.currentTarget.checked })} />
+          <input type="checkbox" role="switch" aria-label="Enabled" checked={c().enabled} disabled={busy()} onChange={e => change({ enabled: e.currentTarget.checked })} />
           <span class="update-switch-track" aria-hidden="true" />
         </label>
       </div>

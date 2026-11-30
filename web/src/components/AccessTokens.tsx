@@ -47,7 +47,7 @@ export default function AccessTokens() {
     try { await navigator.clipboard.writeText(token()); setCopied(true); } catch { setError("The token could not be copied"); }
   }
   return <section class="settings-section" id="tokens">
-    <div class="section-toolbar"><h2>Access tokens</h2><Button variant="primary" icon="plus" disabled={busy()} onClick={() => { setToken(""); setError(""); setCreating(true); }}>Create token</Button></div>
+    <div class="section-toolbar"><h2>Access tokens</h2><Show when={!creating()}><Button variant="primary" icon="plus" disabled={busy()} onClick={() => { setToken(""); setError(""); setCreating(true); }}>Create token</Button></Show></div>
     <Show when={(error() && !creating()) || credentials.error}><ErrorNotice message={error() || credentials.error!.message} /></Show>
     <Show when={token()}><div class="token-reveal" role="status">
       <strong>Copy the token now because it is shown only once</strong>

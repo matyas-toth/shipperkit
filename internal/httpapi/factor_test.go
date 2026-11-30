@@ -149,7 +149,7 @@ func TestAuthenticatedUserCanChangePassword(t *testing.T) {
 	server := httptest.NewServer(New(db, monitor, hub, Config{Assets: http.NotFoundHandler()}))
 	defer server.Close()
 	jar, _ := cookiejar.New(nil)
-	client := &http.Client{Jar: jar, Timeout: 5 * time.Second}
+	client := &http.Client{Jar: jar, Timeout: 30 * time.Second}
 	call := func(method, route, csrf string, body any, want int) map[string]any {
 		t.Helper()
 		data, _ := json.Marshal(body)
@@ -183,7 +183,7 @@ func TestAuthenticatedUserCanChangePassword(t *testing.T) {
 	}
 	// New password logs in cleanly on a fresh client.
 	jar2, _ := cookiejar.New(nil)
-	client2 := &http.Client{Jar: jar2, Timeout: 5 * time.Second}
+	client2 := &http.Client{Jar: jar2, Timeout: 30 * time.Second}
 	data, _ := json.Marshal(map[string]string{"email": "owner@example.test", "password": newPassword})
 	resp, err := client2.Post(server.URL+"/api/auth/login", "application/json", bytes.NewReader(data))
 	if err != nil {

@@ -171,7 +171,7 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
                   <Icon name="key" />
                   <input id="setup-token" name="setupToken" class="input" type={tokenVisible() ? "text" : "password"} autocomplete="off" required
                     value={token()} onInput={event => setToken(event.currentTarget.value)} />
-                  <IconButton icon={tokenVisible() ? "eye-off" : "eye"} label={tokenVisible() ? "Hide setup token" : "Show setup token"} ghost onClick={() => setTokenVisible(!tokenVisible())} />
+                  <IconButton icon={tokenVisible() ? "eye-off" : "eye"} label={tokenVisible() ? "Hide token" : "Show token"} ghost onClick={() => setTokenVisible(!tokenVisible())} />
                 </div>
               </Show>
               <Show when={!restoreMode()}>

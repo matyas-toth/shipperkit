@@ -826,7 +826,7 @@ export default function Backups(props: {
                 </div>
               </details>
             </Show>
-            </div><div class="backup-schedule"><details class="configuration" open={!!untrack(() => p().schedule)}>
+            </div><div class="backup-schedule"><details class="configuration" open={!!untrack(() => p().id && p().schedule)}>
               <summary><span>Schedule</span><span class="disclosure-value">{describeSchedule(editing()!.schedule)}</span></summary>
               <SchedulePicker
                 value={editing()!.schedule}
