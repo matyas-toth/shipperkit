@@ -900,6 +900,7 @@ export default function Backups(props: {
                     </td>
                     <td>
                       <Button
+                        small
                         icon="play"
                         variant="ghost"
                         disabled={busy() || !p.enabled}
@@ -1188,6 +1189,7 @@ export default function Backups(props: {
                       <Show when={!v.attached}>
                         <Show when={props.application}>
                           <Button
+                            small
                             variant="ghost"
                             onClick={() => {
                               setAttaching(v);
@@ -1199,6 +1201,7 @@ export default function Backups(props: {
                         </Show>
                         <IconButton
                           icon="trash"
+                          small
                           label={"Delete retained volume " + v.logical}
                           ghost
                           onClick={() => {

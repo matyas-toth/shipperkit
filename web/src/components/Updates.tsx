@@ -72,7 +72,7 @@ export default function Updates() {
           <div class="update-banner-actions">
             <a class="button ghost small" href={available()!.releaseUrl} target="_blank" rel="noreferrer">See what changed<Icon name="external" /></a>
             <a class="docs-link" href={docs("updates/")} target="_blank" rel="noreferrer">Update guide</a>
-            <Button variant="primary" icon="download" disabled={locked()} onClick={() => void apply()}>Update</Button>
+            <Button small variant="primary" icon="download" disabled={locked()} onClick={() => void apply()}>Update</Button>
           </div>
         </div>
       </Show>
