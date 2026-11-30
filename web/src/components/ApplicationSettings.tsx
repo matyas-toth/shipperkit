@@ -144,7 +144,7 @@ export default function ApplicationSettings(props: {
             </section>
             <section class="app-settings-pane" data-settings-section="storage" hidden={area() !== "storage"}>
               <h3>Storage</h3>
-              <Volumes values={config.volumes} change={volumes => setConfig("volumes", volumes)} />
+              <Volumes compact values={config.volumes} change={volumes => setConfig("volumes", volumes)} />
             </section>
           </Show>
           <Show when={database()}>
