@@ -81,7 +81,7 @@ export default function Settings() {
           <div class="setting-row"><dt>Email</dt><dd>{auth.session()?.user?.email}</dd></div>
           <div class="setting-row"><dt>Session</dt><dd><Button small onClick={() => void logout()}>Sign out</Button></dd></div>
         </dl><AccountSecurity /></section></Show>
-        <Show when={section() === "dashboard"}><DashboardSettings proxy={proxy.data} refresh={() => proxy.refetch()} /></Show>
+        <Show when={section() === "dashboard"}><DashboardSettings proxy={proxy.data} error={proxy.error?.message} refresh={() => proxy.refetch()} /></Show>
         <Show when={section() === "notifications"}><Notifications /></Show>
         <Show when={section() === "tokens"}><AccessTokens /></Show>
         <Show when={section() === "usage"}><Telemetry /></Show>
