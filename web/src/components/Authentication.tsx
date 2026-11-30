@@ -1,10 +1,9 @@
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
-import { Portal } from "solid-js/web";
+import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { api, post } from "../api";
 import { useAuth } from "../context";
 import type { AuthProviderSettings, AuthSettings } from "../types";
-import { Button, ErrorNotice, IconButton, Status } from "./Controls";
+import { Button, ConfirmDialog, ErrorNotice, IconButton, Status } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 import AccountSecurity from "./AccountSecurity";
 
@@ -75,14 +74,9 @@ export default function Authentication() {
     finally { setBusy(false); }
   }
   async function remove(item: AuthProviderSettings) {
-    setBusy(true); setError("");
-    try {
-      await post("/auth/providers/" + item.provider + "/remove", {}, auth.session()?.csrfToken);
-      setRemoving(undefined);
-      await client.invalidateQueries({ queryKey: ["auth-settings"] });
-      await client.invalidateQueries({ queryKey: ["auth-methods"] });
-    } catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
+    await post("/auth/providers/" + item.provider + "/remove", {}, auth.session()?.csrfToken);
+    await client.invalidateQueries({ queryKey: ["auth-settings"] });
+    await client.invalidateQueries({ queryKey: ["auth-methods"] });
   }
   return <section class="settings-section" id="authentication">
     <h2>Sign-in methods</h2>
@@ -100,15 +94,13 @@ export default function Authentication() {
     <div class="provider-list">
       <For each={settings.data?.providers}>{item => <ProviderCard item={item} remove={() => setRemoving(item)} />}</For>
     </div>
-    <Show when={removing()}>{item => <Portal>
-      <div class="drawer-scrim" onClick={() => setRemoving(undefined)} />
-      <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="remove-provider-title">
-        <header><h2 id="remove-provider-title">Remove {providerCopy[item().provider]?.label}</h2></header>
-        <p>Remove the provider configuration and unlink every {providerCopy[item().provider]?.label} identity?</p>
-        <Show when={error()}><ErrorNotice message={error()} /></Show>
-        <div class="form-actions"><Button variant="ghost" disabled={busy()} onClick={() => setRemoving(undefined)}>Cancel</Button><Button variant="primary" disabled={busy()} onClick={() => void remove(item())}>Remove</Button></div>
-      </div>
-    </Portal>}</Show>
+    <Show when={removing()}>{item => <ConfirmDialog
+      title={"Remove " + providerCopy[item().provider]?.label + "?"}
+      message={"Remove the provider configuration and unlink every " + providerCopy[item().provider]?.label + " identity?"}
+      confirm="Remove"
+      danger
+      close={() => setRemoving(undefined)}
+      run={() => remove(item())} />}</Show>
   </section>;
 }
 
@@ -123,6 +115,10 @@ function ProviderCard(props: { item: AuthProviderSettings; remove: () => void })
   const [error, setError] = createSignal("");
   const [copied, setCopied] = createSignal(false);
   const [open, setOpen] = createSignal(false);
+  createEffect(() => {
+    setClientID(props.item.clientId);
+    setEnabled(props.item.enabled);
+  });
   async function save() {
     setBusy(true); setError("");
     try {
@@ -183,7 +179,7 @@ function ProviderCard(props: { item: AuthProviderSettings; remove: () => void })
       <span class="provider-enable"><label class="update-switch"><input type="checkbox" aria-label={"Enable " + copy().label + " sign-in"} checked={enabled()} onChange={e => setEnabled(e.currentTarget.checked)} /><span class="update-switch-track" /></label><span>{enabled() ? "Enabled" : "Disabled"}</span></span>
       <div class="provider-actions">
         <Button small variant="ghost" disabled={busy() || !props.item.configured || !props.item.enabled} onClick={() => void test()}>Test sign-in</Button>
-        <Button small variant="ghost" disabled={busy()} onClick={props.remove}>Remove</Button>
+        <Button small variant="ghost" disabled={busy() || !props.item.configured} onClick={props.remove}>Remove</Button>
         <Button small variant="primary" disabled={busy()} onClick={() => void save()}>Save</Button>
       </div>
     </footer>

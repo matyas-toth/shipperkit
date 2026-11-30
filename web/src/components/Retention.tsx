@@ -1,25 +1,17 @@
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createQuery } from "@tanstack/solid-query";
 import { api, post } from "../api";
 import { useAuth } from "../context";
-import { Button, ErrorNotice, IconButton, Status } from "./Controls";
+import { Button, ErrorNotice, IconButton, Status, useDialogFocus } from "./Controls";
 import { bytes, createdDate } from "../data";
 
 interface Plan { logLines: number; revision: string; images: { id: string; bytes: number }[]; sources: { id: string; bytes: number }[]; protected: string }
 export default function Retention(props: { close: () => void }) {
   const auth = useAuth(), [busy, setBusy] = createSignal(false), [error, setError] = createSignal("");
+  const [panel, setPanel] = createSignal<HTMLElement>();
   const query = createQuery(() => ({ queryKey: ["system", "retention"], queryFn: () => api<{ plan: Plan; automatic: boolean; runs: { id: string; state: string; createdAt: number; error: string }[] }>("/system/retention"), refetchInterval: 15000 }));
-  let panel!: HTMLElement;
-  const previous = document.activeElement as HTMLElement | null;
-  onMount(() => {
-    panel.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy()) props.close();
-    };
-    document.addEventListener("keydown", key);
-    onCleanup(() => { document.removeEventListener("keydown", key); previous?.focus(); });
-  });
+  useDialogFocus(panel, props.close, { canClose: () => !busy() });
   async function apply(body: unknown) {
     setBusy(true); setError("");
     try { await post("/system/retention", body, auth.session()?.csrfToken); await query.refetch(); }
@@ -28,7 +20,7 @@ export default function Retention(props: { close: () => void }) {
   }
   return <Portal>
     <div class="drawer-scrim" onClick={() => { if (!busy()) props.close(); }} />
-    <section ref={panel} class="confirm-dialog retention-dialog" role="dialog" aria-modal="true" aria-labelledby="cleanup-title">
+    <section ref={setPanel} class="confirm-dialog retention-dialog" role="dialog" aria-modal="true" aria-labelledby="cleanup-title">
       <header>
         <h2 id="cleanup-title">Cleanup</h2>
         <div class="toolbar-actions">

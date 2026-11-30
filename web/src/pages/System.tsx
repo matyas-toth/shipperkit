@@ -1,11 +1,11 @@
-import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { createQuery } from "@tanstack/solid-query";
 import { api, post } from "../api";
 import { useAuth } from "../context";
 import { checkName, type Observation } from "../components/Diagnostics";
-import { Button, ErrorNotice, IconButton, Status } from "../components/Controls";
+import { Button, ErrorNotice, IconButton, Status, useDialogFocus } from "../components/Controls";
 import { bytes, operationTime } from "../data";
 import Retention from "../components/Retention";
 import ChangeReview from "../components/ChangeReview";
@@ -95,17 +95,11 @@ export default function System() {
 }
 
 function HealthInspectDrawer(props: { fact: Observation; close: () => void }) {
-  let panel!: HTMLElement;
-  const previous = document.activeElement as HTMLElement | null;
-  onMount(() => {
-    panel.querySelector<HTMLElement>("button,a")?.focus();
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") props.close(); };
-    document.addEventListener("keydown", key);
-    onCleanup(() => { document.removeEventListener("keydown", key); previous?.focus(); });
-  });
+  const [panel, setPanel] = createSignal<HTMLElement>();
+  useDialogFocus(panel, props.close);
   return <Portal>
     <div class="drawer-scrim" onClick={props.close} />
-    <aside ref={panel} class="drawer health-drawer" role="dialog" aria-modal="true" aria-label={checkName(props.fact.kind) + " details"}>
+    <aside ref={setPanel} class="drawer health-drawer" role="dialog" aria-modal="true" aria-label={checkName(props.fact.kind) + " details"}>
       <div class="drawer-toolbar">
         <h2>{checkName(props.fact.kind)}</h2>
         <div class="drawer-actions">

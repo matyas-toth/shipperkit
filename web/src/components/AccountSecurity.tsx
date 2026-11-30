@@ -1,24 +1,16 @@
-import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
 import { post } from "../api";
 import { useAuth } from "../context";
 import type { Session } from "../types";
-import { Button, ErrorNotice, IconButton } from "./Controls";
+import { Button, ErrorNotice, IconButton, useDialogFocus } from "./Controls";
 
 function SecurityDialog(props: { title: string; close: () => void; busy?: boolean; children: any }) {
-  let panel!: HTMLElement;
-  const previous = document.activeElement as HTMLElement | null;
-  onMount(() => {
-    panel.querySelector<HTMLElement>("input:not(:disabled),button:not(:disabled)")?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !props.busy) props.close();
-    };
-    document.addEventListener("keydown", key);
-    onCleanup(() => { document.removeEventListener("keydown", key); previous?.focus(); });
-  });
+  const [panel, setPanel] = createSignal<HTMLElement>();
+  useDialogFocus(panel, props.close, { canClose: () => !props.busy, initialFocus: "input:not(:disabled),button:not(:disabled)" });
   return <Portal>
     <div class="drawer-scrim" onClick={() => { if (!props.busy) props.close(); }} />
-    <section ref={panel} class="confirm-dialog security-dialog" role="dialog" aria-modal="true" aria-labelledby="security-dialog-title">
+    <section ref={setPanel} class="confirm-dialog security-dialog" role="dialog" aria-modal="true" aria-labelledby="security-dialog-title">
       <header>
         <h2 id="security-dialog-title">{props.title}</h2>
         <IconButton icon="close" label="Close dialog" ghost disabled={props.busy} onClick={props.close} />
@@ -28,7 +20,7 @@ function SecurityDialog(props: { title: string; close: () => void; busy?: boolea
   </Portal>;
 }
 
-export function FactorEnrollment(props: { cancel: () => void; cancelLabel: string; onDone?: () => void }) {
+export function FactorEnrollment(props: { cancel: () => void; cancelLabel: string; onDone?: () => void; onBusyChange?: (busy: boolean) => void }) {
   const auth = useAuth();
   const [password, setPassword] = createSignal("");
   const [code, setCode] = createSignal("");
@@ -36,6 +28,8 @@ export function FactorEnrollment(props: { cancel: () => void; cancelLabel: strin
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   let codeInput!: HTMLInputElement;
+  createEffect(() => props.onBusyChange?.(busy()));
+  onCleanup(() => props.onBusyChange?.(false));
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (busy()) return;
@@ -82,6 +76,7 @@ export default function AccountSecurity(props: { scope?: "account" | "instance" 
   const [confirmPassword, setConfirmPassword] = createSignal("");
   const [code, setCode] = createSignal("");
   const [busy, setBusy] = createSignal(false);
+  const [enrollBusy, setEnrollBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   const [passwordSaved, setPasswordSaved] = createSignal(false);
   const instance = () => props.scope === "instance";
@@ -173,8 +168,8 @@ export default function AccountSecurity(props: { scope?: "account" | "instance" 
       </SecurityDialog>
     </Show>
     <Show when={!instance() && action() === "enroll" && !factor()?.enrolled}>
-      <SecurityDialog title="Set up two-factor authentication" close={() => choose()}>
-        <FactorEnrollment cancel={() => choose()} cancelLabel="Cancel" onDone={() => choose()} />
+      <SecurityDialog title="Set up two-factor authentication" close={() => choose()} busy={enrollBusy()}>
+        <FactorEnrollment cancel={() => choose()} cancelLabel="Cancel" onDone={() => choose()} onBusyChange={setEnrollBusy} />
       </SecurityDialog>
     </Show>
     <Show when={action() && action() !== "enroll" && action() !== "password"}>

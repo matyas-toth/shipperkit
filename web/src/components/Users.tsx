@@ -4,7 +4,7 @@ import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { api, post } from "../api";
 import { useAuth } from "../context";
 import type { AuditEvent, Role, User } from "../types";
-import { ActionMenu, Button, ErrorNotice, IconButton, Status } from "./Controls";
+import { ActionMenu, Button, ConfirmDialog, ErrorNotice, IconButton, Status, useDialogFocus } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 import { createdDate, operationTime } from "../data";
 
@@ -96,6 +96,9 @@ export default function Users() {
   const [activity, setActivity] = createSignal<User>();
   const [confirming, setConfirming] = createSignal<{ action: ConfirmAction; user: User }>();
   const [copied, setCopied] = createSignal(false);
+  const [createPanel, setCreatePanel] = createSignal<HTMLDivElement>();
+  const [resetPanel, setResetPanel] = createSignal<HTMLDivElement>();
+  const [activityPanel, setActivityPanel] = createSignal<HTMLDivElement>();
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(copyTimer));
   const query = createQuery(() => ({ queryKey: ["users"], queryFn: () => api<{ items: User[] }>("/users") }));
@@ -112,8 +115,16 @@ export default function Users() {
     setCreated(undefined); setError(""); setCreating(true);
   }
   function closeCreate() {
+    if (busy()) return;
     setCreated(undefined); setPassword(""); setCreating(false); setError("");
   }
+  function closeReset() {
+    if (busy()) return;
+    setResetting(undefined); setResetPassword(""); setResetDone(false); setError("");
+  }
+  useDialogFocus(() => creating() ? createPanel() : undefined, closeCreate, { canClose: () => !busy(), initialFocus: "#new-user-email" });
+  useDialogFocus(() => resetting() ? resetPanel() : undefined, closeReset, { canClose: () => !busy(), initialFocus: "#reset-user-password" });
+  useDialogFocus(() => activity() ? activityPanel() : undefined, () => setActivity(undefined));
   async function createUser(event: SubmitEvent) {
     event.preventDefault();
     if (busy()) return;
@@ -133,18 +144,20 @@ export default function Users() {
       if (user.id === auth.session()?.user?.id) await client.invalidateQueries({ queryKey: ["session"] });
     } catch (e) { setError((e as Error).message); await query.refetch(); }
   }
-  async function run(action: string, user: User) {
+  async function runAction(action: string, user: User) {
+    await post("/users/" + user.id + "/" + action, {}, auth.session()?.csrfToken);
+    const self = user.id === auth.session()?.user?.id;
+    await client.invalidateQueries({ queryKey: ["users"] });
+    if (self && (action === "disable" || action === "delete")) {
+      try { await auth.logout(); } catch { /* the disabled session is already revoked */ }
+      window.location.assign("/");
+    }
+  }
+  async function removePassword(user: User) {
+    if (busy()) return;
     setBusy(true); setError("");
-    try {
-      await post("/users/" + user.id + "/" + action, {}, auth.session()?.csrfToken);
-      const self = user.id === auth.session()?.user?.id;
-      setConfirming(undefined);
-      await client.invalidateQueries({ queryKey: ["users"] });
-      if (self && (action === "disable" || action === "delete")) {
-        try { await auth.logout(); } catch { /* the disabled session is already revoked */ }
-        window.location.assign("/");
-      }
-    } catch (e) { setError((e as Error).message); }
+    try { await runAction("password/remove", user); }
+    catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
   function openReset(user: User) {
@@ -204,7 +217,7 @@ export default function Users() {
               <td class="date-cell"><Show when={user.lastLoginAt} fallback={<span class="no-value">Never</span>}>{value => <time datetime={new Date(value() * 1000).toISOString()} title={createdDate(value())}>{operationTime(value())}</time>}</Show></td>
               <td class="row-chevron"><ActionMenu label={"Actions for " + user.email} icon="more">
                 <button onClick={() => openReset(user)}>Reset password</button>
-                <Show when={user.hasPassword}><button onClick={() => void run("password/remove", user)}>Remove password</button></Show>
+                <Show when={user.hasPassword}><button onClick={() => void removePassword(user)}>Remove password</button></Show>
                 <button onClick={() => setActivity(user)}>View activity</button>
                 <Show when={user.factorEnabled}><button onClick={() => setConfirming({ action: "factor", user })}>Reset two-factor</button></Show>
                 <Show when={user.disabled} fallback={<button onClick={() => setConfirming({ action: "disable", user })}>Disable account</button>}>
@@ -221,9 +234,9 @@ export default function Users() {
 
     <Show when={creating()}><Portal>
       <div class="drawer-scrim" onClick={closeCreate} />
-      <div class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="add-user-title">
+      <div ref={setCreatePanel} class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="add-user-title">
         <div class="drawer-toolbar"><h2 id="add-user-title">{created() ? "User created" : "Add user"}</h2>
-          <div class="drawer-actions"><IconButton icon="close" label="Close" ghost onClick={closeCreate} /></div>
+          <div class="drawer-actions"><IconButton icon="close" label="Close" ghost disabled={busy()} onClick={closeCreate} /></div>
         </div>
         <Show when={created()} fallback={
           <form class="drawer-scroll user-form" onSubmit={createUser}>
@@ -269,10 +282,10 @@ export default function Users() {
     </Portal></Show>
 
     <Show when={resetting()}>{user => <Portal>
-      <div class="drawer-scrim" onClick={() => setResetting(undefined)} />
-      <div class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="reset-user-title">
+      <div class="drawer-scrim" onClick={closeReset} />
+      <div ref={setResetPanel} class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="reset-user-title">
         <div class="drawer-toolbar"><h2 id="reset-user-title">Reset password</h2>
-          <div class="drawer-actions"><IconButton icon="close" label="Close" ghost onClick={() => setResetting(undefined)} /></div>
+          <div class="drawer-actions"><IconButton icon="close" label="Close" ghost disabled={busy()} onClick={closeReset} /></div>
         </div>
         <form class="drawer-scroll user-form" onSubmit={resetPasswordFor}>
           <dl class="details-list"><div><dt>Email</dt><dd>{user().email}</dd></div></dl>
@@ -288,13 +301,13 @@ export default function Users() {
               </div>
             </div>
             <Show when={error()}><ErrorNotice message={error()} /></Show>
-            <div class="form-actions"><Button variant="ghost" disabled={busy()} onClick={() => setResetting(undefined)}>Cancel</Button><Button type="submit" variant="primary" disabled={busy()}>Reset password</Button></div>
+            <div class="form-actions"><Button variant="ghost" disabled={busy()} onClick={closeReset}>Cancel</Button><Button type="submit" variant="primary" disabled={busy()}>Reset password</Button></div>
           </Show>
           <Show when={resetDone()}>
             <Show when={error()}><ErrorNotice message={error()} /></Show>
             <div class="form-actions">
               <Button variant="ghost" icon={copied() ? "check" : "copy"} onClick={() => void copyPassword(resetPassword())}>{copied() ? "Copied" : "Copy password"}</Button>
-              <Button variant="primary" onClick={() => setResetting(undefined)}>Done</Button>
+              <Button variant="primary" onClick={closeReset}>Done</Button>
             </div>
           </Show>
         </form>
@@ -303,7 +316,7 @@ export default function Users() {
 
     <Show when={activity()}>{user => <Portal>
       <div class="drawer-scrim" onClick={() => setActivity(undefined)} />
-      <div class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="user-activity-title">
+      <div ref={setActivityPanel} class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="user-activity-title">
         <div class="drawer-toolbar"><h2 id="user-activity-title">Activity</h2>
           <div class="drawer-actions"><IconButton icon="close" label="Close" ghost onClick={() => setActivity(undefined)} /></div>
         </div>
@@ -320,22 +333,15 @@ export default function Users() {
       </div>
     </Portal>}</Show>
 
-    <Show when={confirming()}>{value => <Portal>
-      <div class="drawer-scrim" onClick={() => setConfirming(undefined)} />
-      <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-user-title">
-        <header><h2 id="confirm-user-title">{confirmCopy[value().action].title}</h2></header>
-        <p>{value().action === "delete" ? "Remove " + value().user.email + " and revoke every session?" : value().action === "disable" ? "Disable " + value().user.email + " and revoke every session?" : confirmCopy[value().action].title + " for " + value().user.email + "?"}</p>
-        <Show when={error()}><ErrorNotice message={error()} /></Show>
-        <div class="form-actions">
-          <Button variant="ghost" disabled={busy()} onClick={() => setConfirming(undefined)}>Cancel</Button>
-          <Button variant="primary" disabled={busy()} onClick={() => {
-            const item = value();
-            if (item.action === "delete") void run("delete", item.user);
-            else if (item.action === "factor") void run("factor/reset", item.user);
-            else void run(item.action, item.user);
-          }}>{confirmCopy[value().action].action}</Button>
-        </div>
-      </div>
-    </Portal>}</Show>
+    <Show when={confirming()}>{value => <ConfirmDialog
+      title={confirmCopy[value().action].title}
+      message={value().action === "delete" ? "Remove " + value().user.email + " and revoke every session?" : value().action === "disable" ? "Disable " + value().user.email + " and revoke every session?" : confirmCopy[value().action].title + " for " + value().user.email + "?"}
+      confirm={confirmCopy[value().action].action}
+      danger={value().action !== "enable"}
+      close={() => setConfirming(undefined)}
+      run={() => {
+        const item = value();
+        return runAction(item.action === "factor" ? "factor/reset" : item.action, item.user);
+      }} />}</Show>
   </section>;
 }
