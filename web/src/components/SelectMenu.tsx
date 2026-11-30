@@ -81,7 +81,7 @@ export default function SelectMenu() {
     }));
     if (!entries.length) return;
     const rect = select.getBoundingClientRect();
-    const width = Math.min(Math.max(rect.width, 200), Math.min(360, window.innerWidth - 16));
+    const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
     const estimated = Math.min(entries.length * 34 + 8, 320);
     const left = Math.min(Math.max(rect.left, 8), window.innerWidth - width - 8);
     const below = rect.bottom + 6;
@@ -155,18 +155,23 @@ export default function SelectMenu() {
         return;
       }
       if (select !== current.select) return;
+      const move = (index: number) => {
+        current.select.setAttribute("aria-activedescendant", optionId(index));
+        setMenu({ ...current, active: index });
+        highlight();
+      };
       switch (event.key) {
         case "ArrowDown":
         case "ArrowUp":
           event.preventDefault();
-          commit(current, step(current, event.key === "ArrowDown" ? 1 : -1));
+          move(step(current, event.key === "ArrowDown" ? 1 : -1));
           break;
         case "Home":
         case "End": {
           event.preventDefault();
           const start = event.key === "Home" ? 0 : current.entries.length - 1;
           const index = current.entries[start].disabled ? step(current, event.key === "Home" ? 1 : -1) : start;
-          commit(current, index);
+          move(index);
           break;
         }
         case "PageDown":
@@ -174,12 +179,13 @@ export default function SelectMenu() {
           event.preventDefault();
           let index = current.active;
           for (let count = 0; count < 5; count++) index = step(current, event.key === "PageDown" ? 1 : -1);
-          commit(current, index);
+          move(index);
           break;
         }
         case "Enter":
         case " ":
           event.preventDefault();
+          commit(current, current.active);
           close(true);
           break;
         case "Escape":
@@ -196,7 +202,7 @@ export default function SelectMenu() {
             window.clearTimeout(typeaheadTimer);
             typeaheadTimer = window.setTimeout(() => { typeahead = ""; }, 600);
             const found = current.entries.findIndex(entry => !entry.disabled && entry.label.toLowerCase().startsWith(typeahead));
-            if (found >= 0) commit(current, found);
+            if (found >= 0) move(found);
           }
       }
     };

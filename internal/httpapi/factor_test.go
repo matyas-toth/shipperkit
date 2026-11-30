@@ -127,3 +127,70 @@ func TestFactorGateAndSingleUseRecovery(t *testing.T) {
 		t.Fatal("Offline recovery disabled enforcement")
 	}
 }
+
+func TestAuthenticatedUserCanChangePassword(t *testing.T) {
+	ctx := context.Background()
+	db, e := store.Open(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	oldPassword := "initial-long-password"
+	newPassword := "updated-long-password"
+	hash, e := auth.Password(oldPassword)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = db.CreateAdmin(ctx, store.User{ID: "owner", Email: "owner@example.test", PasswordHash: hash}, "", "", 0); e != nil {
+		t.Fatal(e)
+	}
+	hub := events.New()
+	monitor := inventory.New(testEngine{}, db, hub)
+	server := httptest.NewServer(New(db, monitor, hub, Config{Assets: http.NotFoundHandler()}))
+	defer server.Close()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar, Timeout: 30 * time.Second}
+	call := func(method, route, csrf string, body any, want int) map[string]any {
+		t.Helper()
+		data, _ := json.Marshal(body)
+		req, _ := http.NewRequest(method, server.URL+route, bytes.NewReader(data))
+		req.Header.Set("Content-Type", "application/json")
+		if csrf != "" {
+			req.Header.Set("X-CSRF-Token", csrf)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("%s %s returned %d, want %d", method, route, resp.StatusCode, want)
+		}
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return out
+	}
+	sess := call("POST", "/api/auth/login", "", map[string]string{"email": "owner@example.test", "password": oldPassword}, 200)
+	csrf, _ := sess["csrfToken"].(string)
+	// Wrong current password rejected.
+	call("POST", "/api/auth/password", csrf, map[string]string{"currentPassword": "wrong-password-123", "newPassword": newPassword}, 422)
+	// Reusing current password rejected.
+	call("POST", "/api/auth/password", csrf, map[string]string{"currentPassword": oldPassword, "newPassword": oldPassword}, 422)
+	// Valid voluntary password change succeeds and rotates session CSRF.
+	updated := call("POST", "/api/auth/password", csrf, map[string]string{"currentPassword": oldPassword, "newPassword": newPassword}, 200)
+	if updated["csrfToken"] == "" || updated["csrfToken"] == csrf {
+		t.Fatal("password change did not issue a fresh session CSRF token")
+	}
+	// New password logs in cleanly on a fresh client.
+	jar2, _ := cookiejar.New(nil)
+	client2 := &http.Client{Jar: jar2, Timeout: 30 * time.Second}
+	data, _ := json.Marshal(map[string]string{"email": "owner@example.test", "password": newPassword})
+	resp, err := client2.Post(server.URL+"/api/auth/login", "application/json", bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("login with new password returned %d, want 200", resp.StatusCode)
+	}
+}

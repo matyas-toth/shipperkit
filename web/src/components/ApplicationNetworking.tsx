@@ -121,11 +121,13 @@ export default function ApplicationNetworking(props: {
     </Show>
     <Show when={error() && conflict() === undefined}><ErrorNotice message={error()} /></Show>
     <Show when={props.application.latestDeployment?.operation === "route" && props.application.latestDeployment.state === "failed" && !changed()}><ErrorNotice message={props.application.latestDeployment!.error} /></Show>
-    <Show when={info.data && changed() && !saving()}><div class="form-actions network-review-bar">
-      <span class="network-unsaved-page"><span class="network-unsaved-dot" />You have unsaved changes</span>
-      <Button variant="ghost" type="button" disabled={saving()} onClick={reset}>Revert</Button>
-      <Show when={portProblem()}><span class="network-review-block" role="alert"><Icon name="warning" />{portProblem()}</span></Show>
-      <Show when={conflict() !== undefined || domainError()}><button type="button" class="network-issue-count" onClick={() => document.querySelector<HTMLInputElement>(".network-field.is-conflict input, .networking-settings .input.is-invalid")?.focus()}>{issues()} {issues() === 1 ? "issue" : "issues"}</button></Show>
+    <Show when={info.data}><div class="form-actions network-review-bar" classList={{ "is-clean": !changed() }}>
+      <Show when={changed() && !saving()}>
+        <span class="network-unsaved-page"><span class="network-unsaved-dot" />You have unsaved changes</span>
+        <Button variant="ghost" type="button" disabled={saving()} onClick={reset}>Revert</Button>
+      </Show>
+      <Show when={changed() && portProblem()}><span class="network-review-block" role="alert"><Icon name="warning" />{portProblem()}</span></Show>
+      <Show when={changed() && (conflict() !== undefined || domainError())}><button type="button" class="network-issue-count" onClick={() => document.querySelector<HTMLInputElement>(".network-field.is-conflict input, .networking-settings .input.is-invalid")?.focus()}>{issues()} {issues() === 1 ? "issue" : "issues"}</button></Show>
       <Button type="submit" variant="primary" disabled={!changed() || props.busy || saving() || issues() > 0}>{saving() ? "Saving" : routeOnly() ? "Save" : "Save and redeploy"}</Button>
     </div></Show>
   </form>;

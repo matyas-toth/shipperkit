@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { createQuery } from "@tanstack/solid-query";
 import { api } from "../api";
 import type { Deployment, LogLine } from "../types";
@@ -13,6 +13,7 @@ import type { DeploymentDiagnosis } from "../types";
 export default function LogViewer(props: {
   deployment: Deployment;
   current?: Deployment;
+  database?: boolean;
   cancel?: () => void;
   retry?: () => void;
   restore?: () => void;
@@ -23,7 +24,8 @@ export default function LogViewer(props: {
   const [paused, setPaused] = createSignal(false);
   const [diagnose, setDiagnose] = createSignal(false);
   const presentation = logPresentation();
-  let viewport!: HTMLDivElement, follow = true;
+  let viewport!: HTMLDivElement, follow = true, copyTimer = 0;
+  onCleanup(() => window.clearTimeout(copyTimer));
   const query = createQuery(() => ({
     queryKey: ["deployment-logs", props.deployment.id, cursor()],
     queryFn: () => api<{ items: LogLine[] }>(`/applications/${props.deployment.applicationId}/deployments/${props.deployment.id}/logs?after=${cursor()}`),
@@ -73,9 +75,15 @@ export default function LogViewer(props: {
       props.deployment.config.method === "image" && !!(props.deployment.digest || props.deployment.config.image?.includes("@sha256:")));
   const cancellable = () => props.cancel && ["deploy", "apply"].includes(props.deployment.operation) &&
     ["queued", "cloning", "building", "packaging", "pulling"].includes(state());
-  function filter(value: string) { setSearch(value); if (viewport) viewport.scrollTop = 0; }
+  function filter(value: string) { setSearch(value); setCopied(false); if (viewport) viewport.scrollTop = 0; }
   async function copy() {
-    try { await navigator.clipboard.writeText(logText()); setCopied(true); }
+    try {
+      await navigator.clipboard.writeText(logText());
+      setCopied(true);
+      setCopyError("");
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => setCopied(false), 1800);
+    }
     catch { setCopyError("The logs could not be copied"); }
   }
   function details(line: LogLine) {
@@ -91,7 +99,7 @@ export default function LogViewer(props: {
           <time class="muted log-date" datetime={new Date(props.deployment.createdAt * 1000).toISOString()} title={operationTime(props.deployment.createdAt, true)}>{operationTime(props.deployment.createdAt)}</time>
         </div>
       </div>
-      <Show when={props.current?.id !== props.deployment.id}><div class="release-serving">
+      <Show when={props.current?.id !== props.deployment.id}><div class="release-serving" classList={{ "has-actions": !!(cancellable() || props.restore || retryable() && !message()) }}>
         <Show when={props.current} fallback="Nothing serving">{current =>
           <><span>Serving</span><code title={current().commit || current().id}>{deploymentRef(current())}</code></>
         }</Show>
@@ -126,12 +134,12 @@ export default function LogViewer(props: {
       <div class="log-heading">
         <strong class="log-title">Deployment logs</strong>
         <div class="log-tools">
-          <div class="search-field log-search"><Icon name="search" /><input aria-label="Search logs" placeholder="Search logs" value={search()} onInput={e => filter(e.currentTarget.value)} /></div>
-          <Button icon="wrap" small variant="ghost" aria-label="Wrap logs" aria-pressed={presentation.wrap()} onClick={presentation.toggleWrap}>Wrap</Button>
-          <Button icon="sliders" small variant="ghost" aria-label="Log timestamps and steps" aria-pressed={presentation.details()} onClick={presentation.toggleDetails}>Details</Button>
+          <div class="search-field log-search"><Icon name="search" /><input aria-label="Search logs" placeholder="Search logs" value={search()} onInput={e => filter(e.currentTarget.value)} /><Show when={search()}><IconButton icon="close" label="Clear log search" ghost onClick={() => filter("")} /></Show></div>
+          <Button icon="wrap" variant="ghost" aria-label="Wrap logs" aria-pressed={presentation.wrap()} onClick={presentation.toggleWrap}>Wrap</Button>
+          <Button icon="sliders" variant="ghost" aria-label="Log timestamps and steps" aria-pressed={presentation.details()} onClick={presentation.toggleDetails}>Details</Button>
           <Show when={operationPending(state())}><IconButton icon={paused() ? "play" : "pause"} label={paused() ? "Resume deployment logs" : "Pause deployment logs"} ghost onClick={() => setPaused(v => !v)} /></Show>
           <IconButton icon="download" label="Download deployment logs" ghost onClick={() => downloadLogs(logText(), "deployment.log")} />
-          <IconButton icon={copied() ? "check" : "copy"} label="Copy logs" ghost onClick={() => void copy()} />
+          <IconButton icon={copied() ? "check" : "copy"} label={copied() ? "Logs copied" : "Copy logs"} ghost onClick={() => void copy()} />
         </div>
         <Show when={search()}><span class="log-result-count" role="status">{filtered().length} of {lines().length} lines</span></Show>
       </div>
@@ -143,7 +151,7 @@ export default function LogViewer(props: {
         ref={node => viewport = node} onFollow={value => follow = value} />
     </div>
     <Show when={diagnose()}>
-      <DiagnosisDrawer applicationId={props.deployment.applicationId} deploymentId={props.deployment.id} close={() => setDiagnose(false)} />
+      <DiagnosisDrawer applicationId={props.deployment.applicationId} deploymentId={props.deployment.id} database={props.database} close={() => setDiagnose(false)} />
     </Show>
   </div>;
 }

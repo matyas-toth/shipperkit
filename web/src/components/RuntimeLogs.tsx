@@ -26,7 +26,8 @@ export default function RuntimeLogs(props: { application: Application; container
   const containerID = createMemo(() => props.application.containers.some(c => c.id === selected()) ? selected() : (props.application.containers.some(c => c.id === props.containerId) ? props.containerId! : props.application.containers[0]?.id || ""));
   const containerState = createMemo(() => props.application.containers.find(c => c.id === containerID())?.state);
   const followsRuntime = () => containerState() === "running" || containerState() === "restarting";
-  let viewport!: HTMLDivElement, follow = true, sequence = 0;
+  let viewport!: HTMLDivElement, follow = true, sequence = 0, copyTimer = 0;
+  onCleanup(() => window.clearTimeout(copyTimer));
   let buffer:RuntimeLine[]=[],frame=0;
   function flush(){frame=0;if(paused()||!buffer.length)return;const batch=buffer;buffer=[];setLines(current=>[...current,...batch].slice(-5000));queueMicrotask(()=>{if(follow&&viewport)viewport.scrollTop=viewport.scrollHeight;});}
   createEffect(()=>{if(!paused())flush();});
@@ -56,7 +57,14 @@ export default function RuntimeLogs(props: { application: Application; container
     follow = false;
     batch(() => { setSearch(""); setIssues(false); setRevealed(line.id); });
   }
-  async function copy() { try { await navigator.clipboard.writeText(filtered().map(line => line.text).join("\n"));setCopied(true); } catch { setError("The logs could not be copied"); } }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(filtered().map(line => line.text).join("\n"));
+      setCopied(true);
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => setCopied(false), 1800);
+    } catch { setError("The logs could not be copied"); }
+  }
   const logStatus = () => !containerID() ? "No container" : !followsRuntime() ? "Log history" :
     paused() ? "Logs paused" : ({
       live: "Live logs", connecting: "Connecting to logs", reconnecting: "Reconnecting logs",
@@ -83,14 +91,14 @@ export default function RuntimeLogs(props: { application: Application; container
       </div>
       <div class="log-tools">
         <div class="runtime-modes" role="group" aria-label="Runtime log view">
-          <Button small variant="ghost" aria-pressed={mode() === "all"} onClick={() => selectMode(false)}>All</Button>
-          <Button small variant="ghost" aria-label="Show warnings and errors" aria-pressed={mode() === "issues"} onClick={() => selectMode(true)}>Issues <span>{issueCount()}</span></Button>
+          <Button variant="ghost" aria-pressed={mode() === "all"} onClick={() => selectMode(false)}>All</Button>
+          <Button variant="ghost" aria-label="Show warnings and errors" aria-pressed={mode() === "issues"} onClick={() => selectMode(true)}>Issues <span>{issueCount()}</span></Button>
         </div>
-        <div class="search-field log-search"><Icon name="search" /><input aria-label="Search runtime logs" placeholder="Search logs" value={search()} onInput={e => { setSearch(e.currentTarget.value); scrollToResults(); }} /></div>
-        <Button icon="wrap" small variant="ghost" aria-label="Wrap logs" aria-pressed={presentation.wrap()} onClick={presentation.toggleWrap}>Wrap</Button>
+        <div class="search-field log-search"><Icon name="search" /><input aria-label="Search runtime logs" placeholder="Search logs" value={search()} onInput={e => { setSearch(e.currentTarget.value); setCopied(false); scrollToResults(); }} /><Show when={search()}><IconButton icon="close" label="Clear runtime log search" ghost onClick={() => { setSearch(""); setCopied(false); scrollToResults(); }} /></Show></div>
+        <Button icon="wrap" variant="ghost" aria-label="Wrap logs" aria-pressed={presentation.wrap()} onClick={presentation.toggleWrap}>Wrap</Button>
         <Show when={followsRuntime()}><IconButton icon={paused() ? "play" : "pause"} label={paused() ? "Resume runtime logs" : "Pause runtime logs"} ghost onClick={() => setPaused(v => !v)} /></Show>
         <IconButton icon="download" label="Download runtime logs" ghost onClick={() => downloadLogs(filtered().map(l => l.text).join("\n"), "runtime.log")} />
-        <IconButton icon={copied() ? "check" : "copy"} label="Copy runtime logs" ghost onClick={() => void copy()} />
+        <IconButton icon={copied() ? "check" : "copy"} label={copied() ? "Runtime logs copied" : "Copy runtime logs"} ghost onClick={() => void copy()} />
       </div>
     </div>
     <Show when={revealed() !== undefined}>

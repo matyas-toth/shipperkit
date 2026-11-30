@@ -1,4 +1,5 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { Portal } from "solid-js/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { post } from "../api";
 import { useAuth } from "../context";
@@ -130,17 +131,41 @@ export default function Connections() {
       setError((e as Error).message);
     }
   }
+  function openCustom() {
+    setConnecting(false);
+    setEditingId("");
+    setKind("github_token");
+    setUsername("");
+    setAllowPrivate(false);
+    setName("");
+    setToken("");
+    setPassword("");
+    setKey("");
+    setError("");
+    setEditing(true);
+  }
+  createEffect(() => {
+    if (!editing()) return;
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy()) setEditing(false); };
+    document.addEventListener("keydown", key);
+    onCleanup(() => document.removeEventListener("keydown", key));
+  });
   return (
     <section class="settings-section" id="sources">
       <div class="section-toolbar connections-toolbar">
         <h2>Connections</h2>
-        <Show when={!connecting()}><Button ref={connectButton} icon="git" variant="primary" disabled={busy()} onClick={() => {
-          setEditing(false); setWebhook(undefined); setError(""); setConnecting(true);
-        }}>
-          Connect GitHub
-        </Button></Show>
+        <div class="toolbar-actions">
+          <Button icon="plus" disabled={busy()} onClick={openCustom}>
+            Add custom connection
+          </Button>
+          <Show when={!connecting()}><Button ref={connectButton} icon="git" variant="primary" disabled={busy()} onClick={() => {
+            setEditing(false); setWebhook(undefined); setError(""); setConnecting(true);
+          }}>
+            Connect GitHub
+          </Button></Show>
+        </div>
       </div>
-      <Show when={error() || query.error}>
+      <Show when={(error() && !editing()) || query.error}>
         <ErrorNotice message={error() || query.error!.message} />
       </Show>
       <Show when={connecting()}>
@@ -195,6 +220,7 @@ export default function Connections() {
                     </Show>
                     <IconButton
                       icon="trash"
+                      small
                       label={"Disconnect " + c.name}
                       onClick={() => setDisconnect(c)}
                     />
@@ -238,131 +264,121 @@ export default function Connections() {
           </div>
         )}
       </Show>
-      <Show
-        when={editing()}
-        fallback={
-          <Button
-            icon="plus"
-            onClick={() => {
-              setConnecting(false);
-              setEditingId("");
-              setKind("github_token");
- setUsername("");setAllowPrivate(false);
-              setName("");
-              setToken("");
-              setPassword("");
-              setKey("");
-              setEditing(true);
-            }}
-          >
-            Add custom connection
-          </Button>
-        }
-      >
-        <form onSubmit={save} class="connection-form">
-          <div class="form-fields">
-            <Show when={!editingId()}>
-              <ChoiceCards label="Provider" value={kind()} change={setKind} choices={[
-                {value:"github_token",label:"GitHub token",icon:"git"},
-                {value:"github_app",label:"Existing GitHub App",icon:"layers"},
-                {value:"registry",label:"Container registry",icon:"box"},
-              ]} />
-            </Show>
-            <label for="connection-name">Name</label>
-            <input
-              id="connection-name"
-              class="input"
-              required
-              maxlength="80"
-              value={name()}
-              onInput={(e) => setName(e.currentTarget.value)}
-            />
-            <Show when={kind() === "github_token"}>
-              <label for="connection-token">Token</label>
-              <input
-                id="connection-token"
-                class="input"
-                type="password"
-                required={!editingId()}
-                placeholder={editingId() ? "Unchanged" : ""}
-                value={token()}
-                onInput={(e) => setToken(e.currentTarget.value)}
-                autocomplete="off"
-              />
-            </Show>
-            <Show when={kind() === "github_app"}>
-              <label for="github-app-id">App ID</label>
-              <input
-                id="github-app-id"
-                class="input"
-                type="number"
-                required={!editingId()}
-                value={appID()}
-                onInput={(e) => setAppID(e.currentTarget.value)}
-              />
-              <label for="github-installation-id">Installation ID</label>
-              <input
-                id="github-installation-id"
-                class="input"
-                type="number"
-                required={!editingId()}
-                value={installation()}
-                onInput={(e) => setInstallation(e.currentTarget.value)}
-              />
-              <label for="github-private-key">Private key</label>
-              <textarea
-                id="github-private-key"
-                class="input mono command-input"
-                required={!editingId()}
-                placeholder={editingId() ? "Unchanged" : ""}
-                value={key()}
-                onInput={(e) => setKey(e.currentTarget.value)}
-              />
-            </Show>
-            <Show when={kind() === "registry"}>
-              <label for="registry-host">Registry host</label>
-              <input
-                id="registry-host"
-                class="input"
-                required
-                value={host()}
-                onInput={(e) => setHost(e.currentTarget.value)}
-              />
-              <label for="registry-user">Username</label>
-              <input
-                id="registry-user"
-                class="input"
-                value={username()}
-                onInput={(e) => setUsername(e.currentTarget.value)}
-              />
-              <label for="registry-password">Password or token</label>
-              <input
-                id="registry-password"
-                class="input"
-                type="password"
-                value={password()}
-                onInput={(e) => setPassword(e.currentTarget.value)}
-                autocomplete="off"
-              />
-              <label class="check-field">
+      <Show when={editing()}>
+        <Portal>
+          <div class="drawer-scrim" onClick={() => { if (!busy()) setEditing(false); }} />
+          <div class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="custom-connection-title">
+            <div class="drawer-toolbar">
+              <h2 id="custom-connection-title">{editingId() ? "Edit connection" : "Add custom connection"}</h2>
+              <div class="drawer-actions"><IconButton icon="close" label="Close" ghost disabled={busy()} onClick={() => setEditing(false)} /></div>
+            </div>
+            <form onSubmit={save} class="drawer-scroll user-form">
+              <div class="form-fields">
+                <Show when={!editingId()}>
+                  <ChoiceCards label="Provider" value={kind()} change={setKind} choices={[
+                    { value: "github_token", label: "GitHub token", icon: "git" },
+                    { value: "github_app", label: "Existing GitHub App", icon: "layers" },
+                    { value: "registry", label: "Container registry", icon: "box" },
+                  ]} />
+                </Show>
+                <label for="connection-name">Name</label>
                 <input
-                  type="checkbox"
-                  checked={allowPrivate()}
-                  onChange={(e) => setAllowPrivate(e.currentTarget.checked)}
+                  id="connection-name"
+                  class="input"
+                  required
+                  maxlength="80"
+                  value={name()}
+                  onInput={(e) => setName(e.currentTarget.value)}
                 />
-                Allow private registry access
-              </label>
-            </Show>
+                <Show when={kind() === "github_token"}>
+                  <label for="connection-token">Token</label>
+                  <input
+                    id="connection-token"
+                    class="input"
+                    type="password"
+                    required={!editingId()}
+                    placeholder={editingId() ? "Unchanged" : ""}
+                    value={token()}
+                    onInput={(e) => setToken(e.currentTarget.value)}
+                    autocomplete="off"
+                  />
+                </Show>
+                <Show when={kind() === "github_app"}>
+                  <label for="github-app-id">App ID</label>
+                  <input
+                    id="github-app-id"
+                    class="input"
+                    type="number"
+                    required={!editingId()}
+                    value={appID()}
+                    onInput={(e) => setAppID(e.currentTarget.value)}
+                  />
+                  <label for="github-installation-id">Installation ID</label>
+                  <input
+                    id="github-installation-id"
+                    class="input"
+                    type="number"
+                    required={!editingId()}
+                    value={installation()}
+                    onInput={(e) => setInstallation(e.currentTarget.value)}
+                  />
+                  <label for="github-private-key">Private key</label>
+                  <textarea
+                    id="github-private-key"
+                    class="input mono command-input"
+                    required={!editingId()}
+                    placeholder={editingId() ? "Unchanged" : ""}
+                    value={key()}
+                    onInput={(e) => setKey(e.currentTarget.value)}
+                  />
+                </Show>
+                <Show when={kind() === "registry"}>
+                  <label for="registry-host">Registry host</label>
+                  <input
+                    id="registry-host"
+                    class="input"
+                    required
+                    value={host()}
+                    onInput={(e) => setHost(e.currentTarget.value)}
+                  />
+                  <label for="registry-user">Username</label>
+                  <input
+                    id="registry-user"
+                    class="input"
+                    value={username()}
+                    onInput={(e) => setUsername(e.currentTarget.value)}
+                  />
+                  <label for="registry-password">Password or token</label>
+                  <input
+                    id="registry-password"
+                    class="input"
+                    type="password"
+                    value={password()}
+                    onInput={(e) => setPassword(e.currentTarget.value)}
+                    autocomplete="off"
+                  />
+                  <label class="check-field">
+                    <input
+                      type="checkbox"
+                      checked={allowPrivate()}
+                      onChange={(e) => setAllowPrivate(e.currentTarget.checked)}
+                    />
+                    Allow private registry access
+                  </label>
+                </Show>
+              </div>
+              <Show when={error()}><ErrorNotice message={error()} /></Show>
+              <div class="form-actions">
+                <Button variant="ghost" disabled={busy()} onClick={() => setEditing(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" disabled={busy()}>
+                  Save connection
+                </Button>
+              </div>
+            </form>
           </div>
-          <div class="form-actions">
-            <Button variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy()}>
-              Save connection
-            </Button>
-          </div>
-        </form>
+        </Portal>
       </Show>
     </section>
   );

@@ -1,7 +1,7 @@
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { Application, CatalogDomain, CatalogField, CatalogService, Domain, ProxyConfig, StaticConfig, Variable } from "../types";
 import { domainURL, primaryDomain, statusOf } from "../data";
-import { Button, ErrorNotice, Status, ActionMenu } from "./Controls";
+import { Button, ErrorNotice, Status } from "./Controls";
 import { Icon } from "./Icon";
 import ServiceLogo from "./ServiceLogo";
 import { useAuth } from "../context";
@@ -54,10 +54,14 @@ export function CatalogServiceConsole(props: {
   const [hostnames, setHostnames] = createSignal<Record<string, string>>({});
   const [https, setHTTPS] = createSignal<Record<string, boolean>>({});
   const [revealed, setRevealed] = createSignal<Record<string, string>>({});
+  const [copiedKey, setCopiedKey] = createSignal("");
   const [error, setError] = createSignal("");
   const [saving, setSaving] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
+  const [initialSnapshot, setInitialSnapshot] = createSignal("");
   let initialized = "";
+  let copyTimer = 0;
+  onCleanup(() => window.clearTimeout(copyTimer));
 
   const fields = createMemo(() => props.service.fields ?? []);
   const domains = createMemo(() => props.service.domains ?? []);
@@ -79,8 +83,14 @@ export function CatalogServiceConsole(props: {
     const seen = new Set(explicit.map(field => field.key));
     return [...explicit, ...configList().slice(10).filter(field => !seen.has(field.key))];
   });
-  const primary = () => primaryDomain(props.application);
   const mainImage = () => props.application.containers.find(container => container.service === props.service.mainService)?.image || props.service.services.find(part => part.name === props.service.mainService)?.image || "";
+
+  const currentSnapshot = createMemo(() => JSON.stringify({
+    hostnames: hostnames(),
+    https: https(),
+    values: fields().filter(field => field.kind !== "domain").map(field => [field.key, fieldValue(values(), field)]),
+  }));
+  const dirty = createMemo(() => !!initialSnapshot() && currentSnapshot() !== initialSnapshot());
 
   createEffect(() => {
     const signature = props.service.id + JSON.stringify(props.application.config.variables ?? []) + JSON.stringify(props.application.domains ?? []);
@@ -102,6 +112,11 @@ export function CatalogServiceConsole(props: {
     setHTTPS(nextHTTPS);
     setRevealed({});
     setError("");
+    setInitialSnapshot(JSON.stringify({
+      hostnames: nextHosts,
+      https: nextHTTPS,
+      values: fields().filter(field => field.kind !== "domain").map(field => [field.key, fieldValue(current, field)]),
+    }));
   });
 
   function update(field: CatalogField, value: string) {
@@ -122,8 +137,16 @@ export function CatalogServiceConsole(props: {
     setHTTPS(current => ({ ...current, [domainKey(domain)]: value }));
     setSaved(false);
   }
-  async function reveal(field: CatalogField) {
+  async function toggleReveal(field: CatalogField) {
     setError("");
+    if (revealed()[field.key]) {
+      setRevealed(current => {
+        const next = { ...current };
+        delete next[field.key];
+        return next;
+      });
+      return;
+    }
     try {
       const result = await post<{ value: string }>(`/applications/${props.application.id}/variables/reveal`, { name: field.key }, auth.session()?.csrfToken);
       setRevealed(current => ({ ...current, [field.key]: result.value }));
@@ -135,8 +158,13 @@ export function CatalogServiceConsole(props: {
       });
     } catch (reason) { setError((reason as Error).message); }
   }
-  async function copy(value: string) {
-    try { await navigator.clipboard.writeText(value); setSaved(true); setTimeout(() => setSaved(false), 1600); } catch { /* Clipboard access is optional. */ }
+  async function copy(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.clearTimeout(copyTimer);
+      copyTimer = window.setTimeout(() => setCopiedKey(""), 1800);
+    } catch { /* Clipboard access is optional. */ }
   }
 
   function configForSave(): StaticConfig {
@@ -209,26 +237,15 @@ export function CatalogServiceConsole(props: {
   }
 
   return <div class="catalog-console">
-    <header class="catalog-console-head">
-      <ServiceLogo logo={props.service.logo} mark={props.service.logomark} class="catalog-mark xl" />
-      <div class="catalog-console-copy">
-        <div class="catalog-console-title"><h2>{props.service.name}</h2><span class={"catalog-support " + props.service.support}>{props.service.support === "ready" ? "Ready" : "Advanced"}</span></div>
-        <p>{props.service.description}</p>
-        <div class="catalog-console-meta">
-          <span><Icon name="box" />{props.service.category}</span>
-          <span>{props.service.services.length} {props.service.services.length === 1 ? "service" : "services"}</span>
-          <Show when={mainImage()}><span class="mono truncate" title={mainImage()}>{mainImage()}</span></Show>
-          <Show when={props.service.documentation}><a href={props.service.documentation} target="_blank" rel="noreferrer">Documentation<Icon name="external" /></a></Show>
-        </div>
+    <div class="catalog-console-meta-bar">
+      <div class="catalog-console-meta">
+        <span><Icon name="box" />{props.service.category}</span>
+        <span>{props.service.services.length} {props.service.services.length === 1 ? "service" : "services"}</span>
+        <Show when={mainImage()}><span class="mono truncate" title={mainImage()}>{mainImage()}</span></Show>
+        <Show when={props.service.support === "advanced"}><span class="catalog-support advanced">Advanced template</span></Show>
+        <Show when={props.service.documentation}><a href={props.service.documentation} target="_blank" rel="noreferrer">Documentation<Icon name="external" /></a></Show>
       </div>
-      <div class="catalog-console-actions">
-        <Show when={primary()}><a class="button ghost" href={domainURL(primary()!, props.proxy)} target="_blank" rel="noreferrer">Open<Icon name="external" /></a></Show>
-        <ActionMenu label="Service actions" icon="more" scope="catalog">
-          <Show when={props.lifecycle}><button disabled={props.busy} onClick={() => props.lifecycle!("restart")}>Restart service</button></Show>
-          <Show when={props.lifecycle}><button disabled={props.busy} onClick={() => props.lifecycle!("stop")}>Stop service</button></Show>
-        </ActionMenu>
-      </div>
-    </header>
+    </div>
     <Show when={error()}><ErrorNotice message={error()} /></Show>
     <div class="catalog-console-grid">
       <section class="catalog-card">
@@ -237,12 +254,14 @@ export function CatalogServiceConsole(props: {
           <div class="catalog-access-list">
             <For each={access()}>{field => {
               const variable = () => values().get(field.key);
+              const isRevealed = () => !!revealed()[field.key];
               const shown = () => revealed()[field.key] ?? (field.secret ? "" : variable()?.value ?? "");
+              const isCopied = () => copiedKey() === field.key;
               return <div class="catalog-access-row">
-                <div><span>{field.label}</span><code classList={{ masked: !!field.secret && !revealed()[field.key] }}>{field.secret && !revealed()[field.key] ? (variable()?.hasValue ? "••••••••••••" : "Not set") : shown() || "Not set"}</code></div>
+                <div><span>{field.label}</span><code classList={{ masked: !!field.secret && !isRevealed() }}>{field.secret && !isRevealed() ? (variable()?.hasValue ? "••••••••••••" : "Not set") : shown() || "Not set"}</code></div>
                 <div class="catalog-access-actions">
-                  <Show when={field.secret}><Button small variant="ghost" icon="eye" aria-label={(revealed()[field.key] ? "Hide " : "Reveal ") + field.label} onClick={() => void reveal(field)}>{revealed()[field.key] ? "Hide" : "Reveal"}</Button></Show>
-                  <Show when={shown()}><Button small variant="ghost" icon="copy" aria-label={"Copy " + field.label} onClick={() => void copy(shown())} /></Show>
+                  <Show when={field.secret}><Button small variant="ghost" icon={isRevealed() ? "eye-off" : "eye"} aria-label={(isRevealed() ? "Hide " : "Reveal ") + field.label} onClick={() => void toggleReveal(field)}>{isRevealed() ? "Hide" : "Reveal"}</Button></Show>
+                  <Show when={shown()}><Button small variant="ghost" icon={isCopied() ? "check" : "copy"} aria-label={isCopied() ? field.label + " copied" : "Copy " + field.label} onClick={() => void copy(field.key, shown())}>{isCopied() ? "Copied" : undefined}</Button></Show>
                 </div>
               </div>;
             }}</For>
@@ -265,10 +284,17 @@ export function CatalogServiceConsole(props: {
       <div class="catalog-card-heading"><h3>Configuration</h3><Show when={saved()}><span class="catalog-saved"><Icon name="check" />Saved</span></Show></div>
       <Show when={domainRows().length}>
         <section class="catalog-form-group"><h4>Domain</h4><div class="catalog-domain-list">
-          <For each={domainRows()}>{domain => <div class="catalog-domain">
-            <label class="catalog-field"><span>{domain.service}</span><input class="input mono" value={hostnames()[domainKey(domain)] ?? ""} placeholder="app.example.com" onInput={event => updateHost(domain, event.currentTarget.value)} /></label>
-            <label class="check-field"><input type="checkbox" checked={!!https()[domainKey(domain)]} disabled={(hostnames()[domainKey(domain)] ?? "").endsWith(".localhost")} onChange={event => updateHTTPS(domain, event.currentTarget.checked)} />HTTPS</label>
-          </div>}</For>
+          <For each={domainRows()}>{domain => {
+            const host = () => hostnames()[domainKey(domain)] ?? "";
+            const localHost = () => host().endsWith(".localhost");
+            const noAcme = () => !props.proxy?.acmeEmail;
+            const httpsDisabled = () => localHost() || noAcme();
+            const httpsReason = () => localHost() ? "HTTPS certificates are not issued for .localhost domains" : noAcme() ? "Configure an HTTPS domain in Settings > Dashboard to enable automatic certificates" : undefined;
+            return <div class="catalog-domain">
+              <label class="catalog-field"><span>{domain.service}</span><input class="input mono" value={host()} placeholder="app.example.com" onInput={event => updateHost(domain, event.currentTarget.value)} /></label>
+              <label class="check-field catalog-https-check" title={httpsReason()}><input type="checkbox" checked={!!https()[domainKey(domain)]} disabled={httpsDisabled()} onChange={event => updateHTTPS(domain, event.currentTarget.checked)} /><span>HTTPS</span></label>
+            </div>;
+          }}</For>
         </div></section>
       </Show>
       <Show when={config().length}><section class="catalog-form-group"><h4>Options</h4><div class="catalog-field-grid">
@@ -280,7 +306,7 @@ export function CatalogServiceConsole(props: {
       </div></section></Show>
       <Show when={advanced().length}><details class="catalog-advanced"><summary>Advanced<Icon name="down" /></summary><div class="catalog-field-grid"><For each={advanced()}>{field => <label class="catalog-field"><span>{field.label}</span><input class="input" type={field.kind === "number" ? "number" : "text"} value={fieldValue(values(), field)} placeholder={field.placeholder} onInput={event => update(field, event.currentTarget.value)} /></label>}</For></div></details></Show>
       <Show when={!config().length && !advanced().length && !domainRows().length}><p class="catalog-card-empty">No settings to configure.</p></Show>
-      <div class="catalog-settings-actions"><Button variant="primary" type="submit" disabled={props.busy || saving()}>{saving() ? "Saving" : "Save and redeploy"}</Button></div>
+      <div class="catalog-settings-actions"><Button variant="primary" type="submit" disabled={props.busy || saving() || !dirty()}>{saving() ? "Saving" : "Save and redeploy"}</Button></div>
     </form>
   </div>;
 }

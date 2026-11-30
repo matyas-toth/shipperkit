@@ -1,4 +1,4 @@
-import { A, useNavigate } from "@solidjs/router";
+import { A, useNavigate, useSearchParams } from "@solidjs/router";
 import { createQuery } from "@tanstack/solid-query";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
@@ -7,7 +7,7 @@ import type { Application, Deployment, ProxyConfig, Service, StaticConfig } from
 import { useAuth, useInventory } from "../context";
 import { emptyVariable } from "../env";
 import { repositoryLabel } from "../data";
-import { Button, ErrorNotice, validateForm } from "../components/Controls";
+import { ActionMenu, Button, ErrorNotice, validateForm } from "../components/Controls";
 import { Icon } from "../components/Icon";
 import { ChoiceCards, type Choice } from "../components/Choices";
 import BuildMethod, { methodLabel } from "../components/BuildMethod";
@@ -56,13 +56,13 @@ function hostLabel(value: string) {
 
 export default function NewApplication() {
   const auth = useAuth(), navigate = useNavigate(), inventory = useInventory();
+  const [params, setParams] = useSearchParams();
   const [config, setConfig] = createStore<StaticConfig>(emptyConfig());
   const [source, setSource] = createSignal<Source>("git");
   const [name, setName] = createSignal("");
-  const [databaseOpen, setDatabaseOpen] = createSignal(false);
-  const [manual, setManual] = createSignal(false);
-  const [sourcePanel, setSourcePanel] = createSignal(false);
-  const [libraryOpen, setLibraryOpen] = createSignal(false);
+  const [databaseOpen, setDatabaseOpen] = createSignal(params.view === "database");
+  const [manual, setManual] = createSignal(params.view === "manual");
+  const [libraryOpen, setLibraryOpen] = createSignal(params.library === "1");
   const connections = useConnections();
   const githubAccounts = createMemo(() => connections.data?.items.filter(c => c.kind === "github_app" || c.kind === "github_token") ?? []);
   const [step, setStep] = createSignal<Step>("source");
@@ -140,25 +140,38 @@ export default function NewApplication() {
   createEffect(() => { sourceKey(); setInspectionError(""); });
 
   createEffect(() => {
-    if (!sourcePanel()) return;
-    const trigger = document.activeElement as HTMLElement | null;
-    queueMicrotask(() => document.querySelector<HTMLElement>(".source-input-panel input, .source-input-panel select, .source-input-panel textarea")?.focus());
-    const outside = (event: PointerEvent) => { if (event.target instanceof Element && !event.target.closest(".source-entry")) setSourcePanel(false); };
-    document.addEventListener("click", outside);
-    onCleanup(() => { document.removeEventListener("click", outside); if (trigger?.isConnected) trigger.focus({ preventScroll: true }); });
+    const view = typeof params.view === "string" ? params.view : "";
+    const stepParam = typeof params.step === "string" ? params.step : "";
+    batch(() => {
+      setDatabaseOpen(view === "database");
+      setLibraryOpen(params.library === "1");
+      setManual(view === "manual");
+      if (stepParam === "configure") setStep("configure");
+      else if (stepParam === "review" && review()) setStep("review");
+      else setStep("source");
+    });
   });
+
+  function openDatabase() { setError(""); setParams({ view: "database", step: undefined, library: undefined }); }
+  function closeDatabase() { setError(""); setParams({ view: undefined, step: undefined, library: undefined }); }
+  function openLibrary() { setError(""); setParams({ library: "1" }); }
+  function closeLibrary() { setParams({ library: undefined }); }
 
   async function prepareDatabase(value: StaticConfig, databaseName: string) {
     batch(() => { chooseSource("image"); setConfig(reconcile(value)); setName(databaseName); });
     await plan();
-    if (review()) setDatabaseOpen(false);
+    if (review()) setParams({ view: undefined, step: "review" });
   }
-  function enterManual() { setManual(true); go("source"); }
+  function enterManual() {
+    setManual(true);
+    setParams({ view: "manual", step: undefined });
+    go("source", "manual");
+  }
   function selectAccount(id: string) {
     batch(() => {
       chooseSource("git");
       if (config.sourceId !== id) { setConfig("repository", ""); setConfig("repositoryId", 0); setConfig("branch", ""); }
-      setConfig("sourceId", id); setSourcePanel(false);
+      setConfig("sourceId", id);
     });
   }
   // A connected repository deploys on push by default. Switching off stays off
@@ -171,10 +184,11 @@ export default function NewApplication() {
     setConfig("autoDeploy", { ...(config.autoDeploy ?? emptyConfig().autoDeploy), enabled: !!id });
   });
   function change(k: keyof StaticConfig, value: unknown) { setConfig(k, value as never); }
-  function go(next: Step) {
+  function go(next: Step, nextView?: string) {
     setError("");
-    setSourcePanel(false);
     setStep(next);
+    const view = nextView !== undefined ? nextView : manual() ? "manual" : undefined;
+    setParams({ view: view || undefined, step: next === "source" ? undefined : next });
     queueMicrotask(() => {
       if (disposed) return;
       heading?.closest(".page-scroll")?.scrollTo(0, 0);
@@ -202,7 +216,7 @@ export default function NewApplication() {
     });
   }
   function chooseSource(next: Source) {
-    if (next === "library") { setLibraryOpen(true); return; }
+    if (next === "library") { openLibrary(); return; }
     if (next === source()) return;
     batch(() => {
       sourceDrafts.set(source(), JSON.parse(JSON.stringify(config)));
@@ -370,7 +384,9 @@ export default function NewApplication() {
   }
 
   return <div class="content creation-page">
-    <A href="/" class="back-link"><Icon name="back" />Applications</A>
+    <Show when={databaseOpen()} fallback={<A href="/" class="back-link"><Icon name="back" />Applications</A>}>
+      <button type="button" class="back-link" onClick={closeDatabase}><Icon name="back" />Deploy an application</button>
+    </Show>
     <Show when={manual() || step() !== "source" || databaseOpen()}><header class="page-heading"><h1>{databaseOpen() ? "New database" : step() === "review" && config.database ? "Review database" : config.database ? "New database" : "New application"}</h1></header></Show>
     <Show when={manual()}><ol class="creation-steps" aria-label="Creation steps">
       <For each={steps}>{(entry, index) => <li>
@@ -382,13 +398,21 @@ export default function NewApplication() {
       </li>}</For>
     </ol></Show>
     <Show when={error()}><ErrorNotice message={error()} /></Show>
-    <Show when={databaseOpen()}><DatabaseResource prepare={prepareDatabase} close={() => setDatabaseOpen(false)} /></Show>
+    <Show when={databaseOpen()}><DatabaseResource prepare={prepareDatabase} close={closeDatabase} /></Show>
     <Show when={!manual() && !databaseOpen() && step() === "source"}>
-      <form class="source-entry" onSubmit={e => { e.preventDefault(); setSourcePanel(false); void plan(); }}>
+      <form class="source-entry" onSubmit={e => { e.preventDefault(); void plan(); }}>
         <h1 ref={heading} tabindex="-1">Deploy an application</h1>
         <fieldset disabled={pending()}>
-          <Show when={git()} fallback={<button type="button" class="input source-selected" onClick={() => setSourcePanel(true)}><Icon name={sources.find(s => s.value === source())?.icon || "git"} /><span>{source() === "image" ? config.image || "Choose container image" : local() ? config.localSource ? "Local files selected" : "Choose local files" : inlineCompose() ? "Inline Docker Compose" : "Inline Dockerfile"}</span><Icon name="down" /></button>}>
+          <Show when={git()}>
             <input class="input source-url" type="url" required readonly={!!config.sourceId} aria-label="Repository URL" placeholder={config.sourceId ? "Choose a repository below" : "https://github.com/you/your-project"} autocomplete="off" value={config.repository} onInput={e => setConfig("repository", e.currentTarget.value)} />
+          </Show>
+          <Show when={!git()}>
+            <div class="source-inline-fields form-fields">
+              <Show when={local()}><LocalSource value={config.localSource} change={id => setConfig("localSource", id)} /></Show>
+              <Show when={source() === "image"}><ImageFields config={config} change={change} /></Show>
+              <Show when={source() === "inline"}><InlineFields config={config} change={change} /></Show>
+              <Show when={inlineCompose()}><label for="compose-yaml">Compose YAML</label><textarea id="compose-yaml" class="input compose-editor mono" rows={8} spellcheck={false} required value={config.composeYAML} onInput={e => setConfig("composeYAML", e.currentTarget.value)} /></Show>
+            </div>
           </Show>
           <Show when={git() && config.sourceId} keyed>{id => <div class="connected-source-fields" tabindex="-1" aria-label="Repository and branch">
             <RepositoryPicker sourceId={id} config={config} change={change} />
@@ -402,28 +426,20 @@ export default function NewApplication() {
                   <GitHubAccountPicker accounts={githubAccounts()} selected={git() ? config.sourceId : undefined} select={selectAccount} />
                 </Show>
               </Show>
-              <Show when={!git() || config.sourceId}><Button small variant="ghost" icon="git" onClick={() => { chooseSource("git"); change("sourceId", ""); change("repositoryId", 0); setSourcePanel(false); }}>Repository URL</Button></Show>
-              <Button small variant="ghost" icon="database" onClick={() => setDatabaseOpen(true)}>Database</Button>
-              <Button small variant="ghost" icon="folder" onClick={() => { chooseSource("local"); setSourcePanel(true); }}>Local files</Button>
-              <Button small variant="ghost" icon="box" onClick={() => { chooseSource("image"); setSourcePanel(true); }}>Container image</Button>
-              <details class="source-extra"><summary aria-label="More sources"><Icon name="more" /></summary><div><For each={sources.slice(3)}>{s => <Button small variant="ghost" icon={s.icon} onClick={() => { chooseSource(s.value); setSourcePanel(true); }}>{s.label}</Button>}</For></div></details>
+              <Button small variant="ghost" icon="git" class={git() && !config.sourceId ? "is-selected" : undefined} aria-pressed={git() && !config.sourceId} onClick={() => { chooseSource("git"); change("sourceId", ""); change("repositoryId", 0); }}>Repository URL</Button>
+              <Button small variant="ghost" icon="database" onClick={openDatabase}>Database</Button>
+              <Button small variant="ghost" icon="folder" class={local() ? "is-selected" : undefined} aria-pressed={local()} onClick={() => chooseSource("local")}>Local files</Button>
+              <Button small variant="ghost" icon="box" class={source() === "image" ? "is-selected" : undefined} aria-pressed={source() === "image"} onClick={() => chooseSource("image")}>Container image</Button>
+              <ActionMenu label="More sources" icon="more" class="source-extra-menu">
+                <For each={sources.slice(3)}>{s => <button type="button" onClick={() => chooseSource(s.value)}>{s.label}</button>}</For>
+              </ActionMenu>
             </div>
             <Button variant="primary" type="submit" disabled={pending() || !sourceReady()}>{inspecting() || previewing() ? "Inspecting source" : pending() ? "Preparing deployment" : "Continue"}<Icon name="chevron" /></Button>
           </div>
-          <Show when={sourcePanel()}><div class="source-input-panel" role="dialog" aria-label="Choose application source" onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); setSourcePanel(false); } }}>
-            <div class="section-toolbar"><h3>{git() ? connections.data?.items.find(c => c.id === config.sourceId)?.name : sources.find(s => s.value === source())?.label}</h3><Button small variant="ghost" aria-label="Close source options" onClick={() => setSourcePanel(false)}><Icon name="close" /></Button></div>
-            <div class="form-fields">
-              <Show when={local()}><LocalSource value={config.localSource} change={id => setConfig("localSource", id)} /></Show>
-              <Show when={source() === "image"}><ImageFields config={config} change={change} /></Show>
-              <Show when={source() === "inline"}><InlineFields config={config} change={change} /></Show>
-              <Show when={inlineCompose()}><label for="compose-yaml">Compose YAML</label><textarea id="compose-yaml" class="input compose-editor mono" rows={8} spellcheck={false} required value={config.composeYAML} onInput={e => setConfig("composeYAML", e.currentTarget.value)} /></Show>
-            </div>
-            <div class="form-actions"><Button small disabled={!sourceReady()} onClick={() => setSourcePanel(false)}>Done</Button></div>
-          </div></Show>
         </fieldset>
       </form>
       <div class="source-secondary">
-        <ServiceLibraryEntry open={() => setLibraryOpen(true)} />
+        <ServiceLibraryEntry open={openLibrary} />
         <Button variant="ghost" disabled={pending()} onClick={enterManual}>Configure manually<Icon name="chevron" /></Button>
       </div>
     </Show>
@@ -642,6 +658,6 @@ export default function NewApplication() {
         <Button variant="primary" disabled={pending()} onClick={() => void deploy()}>{pending() ? "Creating application" : "Deploy"}</Button>
       </div>
     </>}</Show>
-    <ServiceLibrary open={libraryOpen()} close={() => setLibraryOpen(false)} use={useLibrary} acme={acme()} domainSuffix={proxy.data?.appDomainSuffix} secureDefault={!!proxy.data?.autoHTTPS && acme()} />
+    <ServiceLibrary open={libraryOpen()} close={closeLibrary} use={useLibrary} acme={acme()} domainSuffix={proxy.data?.appDomainSuffix} secureDefault={!!proxy.data?.autoHTTPS && acme()} />
   </div>;
 }

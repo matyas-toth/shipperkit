@@ -8,6 +8,7 @@ import { bytes, databaseIdentity, formatDuration, operationTime } from "../data"
 import { ActionMenu, Button, ErrorNotice, IconButton, Status } from "./Controls";
 import EditorActions from "./EditorActions";
 import SchedulePicker from "./SchedulePicker";
+import { describeSchedule } from "../schedule";
 import { ChoiceCards, SegmentedChoice } from "./Choices";
 import { Icon } from "./Icon";
 
@@ -236,7 +237,7 @@ export default function Backups(props: {
       name: props.application?.config.database || prefilled ? "Database backup" : props.application ? "Application data" : "Instance recovery",
       config,
       enabled: true,
-      schedule: "",
+      schedule: "0 3 * * *",
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       nextAt: 0,
     });
@@ -388,11 +389,11 @@ export default function Backups(props: {
       </Show>
       <div class="section-toolbar toolbar-end">
         <Show when={!props.application && !editing() && !importing()}><h2>Recovery</h2></Show>
-        <Show when={!editing() && !importing()}><div class="toolbar-actions">
+        <Show when={props.application && !editing() && !importing()}><div class="toolbar-actions">
           <Button variant="primary" icon="plus" onClick={create} disabled={busy()}>
             New schedule
           </Button>
-          <Show when={props.application && !database()}>
+          <Show when={!database()}>
             <ActionMenu label="More backup actions" icon="more">
               <button onClick={() => { setImporting(true); setSelected(undefined); }}>{importLabel()}</button>
             </ActionMenu>
@@ -672,16 +673,18 @@ export default function Backups(props: {
               /></div>
             </div>
             <Show when={props.application}>
-              <ChoiceCards<"database" | "volume"> label="Backup type"
-                value={editing()!.config.kind === "volume" ? "volume" : "database"}
-                choices={[
-                  { value: "database", label: "Database", icon: "database" },
-                  { value: "volume", label: "Persistent volume", icon: "box" },
-                ]}
-                change={kind => spec({ kind })} />
+              <Show when={!database()}>
+                <ChoiceCards<"database" | "volume"> label="Backup type"
+                  value={editing()!.config.kind === "volume" ? "volume" : "database"}
+                  choices={[
+                    { value: "database", label: "Database", icon: "database" },
+                    { value: "volume", label: "Persistent volume", icon: "box" },
+                  ]}
+                  change={kind => spec({ kind })} />
+              </Show>
               <div class="form-fields field-pairs">
                 <Show when={editing()!.config.kind === "database"}>
-                  <Show when={props.application?.method === "compose"}>
+                  <Show when={props.application?.method === "compose" && !database()}>
                     <div class="field"><label for="backup-service">Service</label>
                     <select
                       id="backup-service"
@@ -699,7 +702,7 @@ export default function Backups(props: {
                       </For>
                     </select></div>
                   </Show>
-                  <Show when={!databaseEngine(props.services?.find(s => s.name === editing()!.config.service)?.image)}>
+                  <Show when={!database() && !databaseEngine(props.services?.find(s => s.name === editing()!.config.service)?.image)}>
                   <div class="field"><label for="backup-engine">Engine</label>
                   <select
                     id="backup-engine"
@@ -823,8 +826,8 @@ export default function Backups(props: {
                 </div>
               </details>
             </Show>
-            </div><div class="backup-schedule"><details class="configuration" open={!!untrack(() => p().schedule)}>
-              <summary>Schedule</summary>
+            </div><div class="backup-schedule"><details class="configuration" open={!!untrack(() => p().id && p().schedule)}>
+              <summary><span>Schedule</span><span class="disclosure-value">{describeSchedule(editing()!.schedule)}</span></summary>
               <SchedulePicker
                 value={editing()!.schedule}
                 timezone={editing()!.timezone}
@@ -862,8 +865,8 @@ export default function Backups(props: {
         )}
       </Show>
       <Show when={!editing()}>
-        <Show when={!props.application}><div class="backup-plans-heading"><h3>Scheduled backups</h3></div></Show>
-        <div class="table-tray backup-plans" classList={{ "is-empty": !plans().length }}>
+        <Show when={!props.application}><div class="section-toolbar backup-plans-heading"><h3>Scheduled backups</h3><Button variant="primary" icon="plus" onClick={create} disabled={busy()}>New schedule</Button></div></Show>
+        <div class="table-tray backup-plans">
           <table class="inventory-table backups-table">
             <thead>
               <tr>

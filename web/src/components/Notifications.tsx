@@ -21,6 +21,7 @@ export default function Notifications() {
   const settings = createQuery(() => ({ queryKey: ["notifications"], queryFn: () => api<NotificationSettings>("/notifications") }));
   const deliveries = createQuery(() => ({ queryKey: ["notification-deliveries"], queryFn: () => api<{ items: FailedDelivery[] }>("/notifications/deliveries"), enabled: inspectDeliveries(), refetchInterval: 15000 }));
   const config = () => draft() ?? settings.data;
+  const dirty = () => !!draft() && JSON.stringify(draft()) !== JSON.stringify(settings.data);
   const change = (value: Partial<NotificationSettings>) => setDraft({ ...config()!, ...value });
   async function action(work: () => Promise<unknown>) {
     if (busy()) return; setBusy(true); setError(""); setResult("");
@@ -28,13 +29,20 @@ export default function Notifications() {
   }
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    await action(async () => { setDraft(await post<NotificationSettings>("/notifications", config(), auth.session()?.csrfToken)); await settings.refetch(); setResult("Saved"); });
+    if (!dirty()) return;
+    await action(async () => { await post<NotificationSettings>("/notifications", config(), auth.session()?.csrfToken); setDraft(undefined); await settings.refetch(); setResult("Saved"); });
   }
   return <section class="settings-section notifications-settings" id="notifications">
     <h2>Notifications</h2>
     <Show when={error() || settings.error}><ErrorNotice message={error() || settings.error!.message} /></Show>
     <Show when={config()} fallback={<span class="loading-line" aria-label="Loading notifications" />}>{c => <form onSubmit={save} class="notification-editor">
-      <label class="checkbox-label"><input type="checkbox" checked={c().enabled} onChange={e => change({ enabled: e.currentTarget.checked })} />Enabled</label>
+      <div class="update-auto-row">
+        <strong>Enabled</strong>
+        <label class="update-switch">
+          <input type="checkbox" role="switch" aria-label="Enabled" checked={c().enabled} disabled={busy()} onChange={e => change({ enabled: e.currentTarget.checked })} />
+          <span class="update-switch-track" aria-hidden="true" />
+        </label>
+      </div>
       <Show when={c().enabled}><div class="form-fields field-pairs notification-fields">
         <SegmentedChoice label="Delivery" value={c().kind} choices={[{ value: "webhook", label: "Webhook" }, { value: "email", label: "Email" }]} change={kind => change({ kind })} />
         <Show when={c().kind === "webhook"} fallback={<>
@@ -50,7 +58,7 @@ export default function Notifications() {
       </div></details></Show>
       <div class="form-actions"><Show when={result()}><span role="status">{result()}</span></Show>
         <Button variant="ghost" disabled={busy() || !c().enabled} onClick={() => void action(async () => { await post("/notifications/test", { config: config() }, auth.session()?.csrfToken); setResult("Delivered"); })}>Send test</Button>
-        <Button variant="primary" type="submit" disabled={busy()}>Save notifications</Button>
+        <Button variant="primary" type="submit" disabled={busy() || !dirty()}>Save notifications</Button>
       </div>
     </form>}</Show>
     <Show when={operations.data?.notifications.failed}><details class="configuration health-inspect" onToggle={e => setInspectDeliveries(e.currentTarget.open)}>

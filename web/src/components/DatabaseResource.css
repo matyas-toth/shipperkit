@@ -55,15 +55,31 @@
 .database-engine-title {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
   min-width: 0;
 }
-.database-engine-title > .icon {
-  width: 16px;
-  height: 16px;
+.database-engine-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   flex: none;
-  color: var(--muted);
+  border-radius: 6px;
+  border: 1px solid var(--border-muted);
+  background: var(--layer-02);
+  color: var(--secondary);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
+.database-engine-mark.is-postgresql { color: #7bb4ff; border-color: #7bb4ff38; background: #7bb4ff14; }
+.database-engine-mark.is-mysql { color: #67c5e4; border-color: #67c5e438; background: #67c5e414; }
+.database-engine-mark.is-mariadb { color: #e2b887; border-color: #e2b88738; background: #e2b88714; }
+.database-engine-mark.is-mongodb { color: #76d99a; border-color: #76d99a38; background: #76d99a14; }
+.database-engine-mark.is-redis { color: #ff8e8f; border-color: #ff8e8f38; background: #ff8e8f14; }
+.database-engine-mark.is-clickhouse { color: #f2cf66; border-color: #f2cf6638; background: #f2cf6614; }
+.database-engine-mark.is-sqlite { color: #b5b0ff; border-color: #b5b0ff38; background: #b5b0ff14; }
 .database-engine-name {
   color: var(--text);
   font-size: 14px;
@@ -217,6 +233,9 @@
   min-width: 0;
 }
 .database-public-access .fact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -228,6 +247,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.database-public-access .fact-link .icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  opacity: 0.75;
 }
 .database-public-access .fact-link:hover {
   text-decoration: underline;
@@ -308,7 +333,7 @@
 }
 .database-operation-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 8px;
 }
 .database-operation {

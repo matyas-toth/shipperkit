@@ -34,7 +34,14 @@ export default function Domains(props: { application: Application; proxy?: Proxy
   const fingerprint = (items: Domain[]) => items.map(route).sort().join("\n");
   const dirty = () => fingerprint(domains()) !== fingerprint(saved());
   const compose = () => props.application.method === "compose";
-  const availableServices = () => props.services?.filter(s => s.port > 0 && !s.oneShot) ?? [];
+  const availableServices = () => {
+    const deployed = props.services?.filter(s => s.port > 0 && !s.oneShot) ?? [];
+    if (deployed.length) return deployed;
+    const configured = (props.application.config.services ?? []).filter(s => (s.port ?? 0) > 0).map(s => ({ name: s.name, port: s.port ?? 0, oneShot: false } as Service));
+    if (configured.length) return configured;
+    const fromDomains = [...new Set((props.application.domains ?? []).map(d => d.service).filter((s): s is string => !!s))];
+    return fromDomains.map(name => ({ name, port: 80, oneShot: false } as Service));
+  };
   const pickService = () => compose() && !props.service;
   const canAdd = () => !compose() || (props.service ? availableServices().some(s => s.name === props.service) : availableServices().length > 0);
   const https = () => httpsChoice() ?? (!!props.proxy?.autoHTTPS && !!props.proxy?.acmeEmail);
@@ -133,7 +140,7 @@ export default function Domains(props: { application: Application; proxy?: Proxy
             </Show>
             <Button small icon="sliders" variant="ghost" aria-label={"Edit " + domain().hostname}
               aria-expanded={editing() === id} aria-controls={editing() === id ? editorId : undefined} onClick={() => edit(id)}>{editing() === id ? "Close" : "Edit"}</Button>
-            <IconButton icon="trash" label={"Remove " + domain().hostname} onClick={() => remove(id)} />
+            <IconButton small icon="trash" label={"Remove " + domain().hostname} onClick={() => remove(id)} />
           </div>
         </header>
         <Show when={stored(domain())?.message && !verified() && !issuing(domain())}><div class="domain-row-error" role="status">{stored(domain())?.message}</div></Show>

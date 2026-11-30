@@ -43,8 +43,9 @@ test("select menus mirror the native options and write back", async ({ page }) =
   await page.keyboard.press("ArrowDown");
   await expect(page.locator(".select-menu")).toBeVisible();
   await page.keyboard.press("ArrowDown");
-  await expect(select).toHaveValue("railpack");
+  await expect(select).toHaveValue("dockerfile");
   await page.keyboard.press("Enter");
+  await expect(select).toHaveValue("railpack");
   await expect(page.locator(".select-menu")).toHaveCount(0);
 
   await select.selectOption("static");

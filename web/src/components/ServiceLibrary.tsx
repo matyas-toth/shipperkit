@@ -359,21 +359,30 @@ export default function ServiceLibrary(props: Props) {
               <label class="library-field"><span>Name</span><input class="input" value={name()} maxlength={80} onInput={event => setName(event.currentTarget.value)} autocomplete="off" /></label>
               <Show when={domainRows().length}>
                 <section class="library-group"><h4>Domain</h4><div class="library-domain-list">
-                  <For each={domainRows()}>{domain => <div class="library-domain">
-                    <label class="library-field"><span>{domain.service}</span><input class="input mono" value={domainValue(domain)} placeholder="app.example.com" autocomplete="off" onInput={event => setDomainValue(domain, event.currentTarget.value)} /></label>
-                    <label class="check-field"><input type="checkbox" checked={domainSecure(domain)} disabled={!props.acme || domainValue(domain).endsWith(".localhost")} onChange={event => setDomainSecure(domain, event.currentTarget.checked)} />HTTPS</label>
-                  </div>}</For>
+                  <For each={domainRows()}>{domain => {
+                    const localhost = () => domainValue(domain).endsWith(".localhost");
+                    const httpsDisabled = () => !props.acme || localhost();
+                    const httpsTitle = () => localhost()
+                      ? "HTTPS certificates cannot be issued for .localhost domains"
+                      : !props.acme
+                        ? "Configure an ACME email in Settings to enable automatic HTTPS"
+                        : undefined;
+                    return <div class="library-domain">
+                      <label class="library-field"><span>{domain.service}</span><input class="input mono" value={domainValue(domain)} placeholder="app.example.com" autocomplete="off" onInput={event => setDomainValue(domain, event.currentTarget.value)} /></label>
+                      <label class="check-field" title={httpsTitle()}><input type="checkbox" checked={domainSecure(domain)} disabled={httpsDisabled()} onChange={event => setDomainSecure(domain, event.currentTarget.checked)} />HTTPS</label>
+                    </div>;
+                  }}</For>
                 </div></section>
               </Show>
               <Show when={accessFields().length}>
                 <section class="library-group"><h4>Access</h4><div class="library-field-grid">
-                  <For each={accessFields()}>{field => <label class="library-field"><span>{field.label}</span>
+                  <For each={accessFields()}>{field => <div class="library-field"><label for={"library-field-" + field.key}>{field.label}</label>
                     <div class="library-secret">
-                      <input class="input" type={field.secret && !revealed()[field.key] ? "password" : "text"} value={value(field.key)} placeholder={field.placeholder} autocomplete="off" onInput={event => setValue(field.key, event.currentTarget.value)} />
-                      <Show when={field.secret}><button type="button" class="library-icon-button" aria-label={revealed()[field.key] ? "Hide " + field.label : "Show " + field.label} onClick={() => setRevealed(current => ({ ...current, [field.key]: !current[field.key] }))}><Icon name="eye" /></button></Show>
+                      <input id={"library-field-" + field.key} class="input" type={field.secret && !revealed()[field.key] ? "password" : "text"} value={value(field.key)} placeholder={field.placeholder} autocomplete="off" onInput={event => setValue(field.key, event.currentTarget.value)} />
+                      <Show when={field.secret}><button type="button" class="library-icon-button" aria-label={revealed()[field.key] ? "Hide " + field.label : "Show " + field.label} onClick={() => setRevealed(current => ({ ...current, [field.key]: !current[field.key] }))}><Icon name={revealed()[field.key] ? "eye-off" : "eye"} /></button></Show>
                       <Show when={field.generate}><button type="button" class="library-icon-button" aria-label={"Generate " + field.label} onClick={() => regenerate(field)}><Icon name="refresh" /></button></Show>
                     </div>
-                  </label>}</For>
+                  </div>}</For>
                 </div></section>
               </Show>
               <Show when={configFields().length}>
@@ -431,7 +440,7 @@ export function ServiceLibraryEntry(props: { open: () => void }) {
   const index = createQuery(() => ({ queryKey: ["catalog"], queryFn: () => api<CatalogIndex>("/catalog"), staleTime: 5 * 60_000 }));
   const count = () => {
     const total = index.data?.items?.length ?? 0;
-    return total >= 100 ? Math.floor(total / 100) * 100 + "+ services" : total ? total + " services" : "300+ services";
+    return total ? total + " services" : "Browse services";
   };
   return <button type="button" class="library-entry" onClick={props.open}>
     <span class="library-entry-icon"><Icon name="layers" /></span>

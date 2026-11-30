@@ -258,8 +258,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session := r.Context().Value(sessionKey).(store.Session)
-	if session.AuthStep() != "password_change" {
-		s.problem(w, 409, "password_change_not_required", "This account does not need a password change")
+	if step := session.AuthStep(); step != "" && step != "password_change" {
+		s.problem(w, 409, "password_change_not_allowed", "Finish signing in before changing your password")
 		return
 	}
 	if !session.User.HasPassword || !auth.Verify(session.User.PasswordHash, input.CurrentPassword) {
@@ -267,7 +267,11 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.NewPassword == input.CurrentPassword {
-		s.problem(w, 422, "password_reused", "Choose a password different from the temporary one")
+		msg := "Choose a password different from the current one"
+		if session.AuthStep() == "password_change" {
+			msg = "Choose a password different from the temporary one"
+		}
+		s.problem(w, 422, "password_reused", msg)
 		return
 	}
 	hash, err := auth.Password(input.NewPassword)

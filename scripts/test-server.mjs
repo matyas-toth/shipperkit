@@ -50,13 +50,16 @@ const control = http.createServer(async (request, response) => {
     runtimeGeneration++;
     const db=new DatabaseSync(join(directory,"shipper.db"));db.exec("PRAGMA busy_timeout=5000");
     db.prepare("INSERT INTO deployments(id,application_id,operation,state,config_json,created_at,started_at,finished_at) SELECT ?,'application-web','restart','succeeded',config_json,1793532000,1793532000,1793532001 FROM applications WHERE id='application-web'").run("runtime-restart-"+runtimeGeneration);db.close();
+    if(containers[2])containers[2].State=containers[2].State==="exited"?"stopped":"exited";
     for(const stream of streams) stream.write(JSON.stringify({Type:"container",Action:"start",Actor:{ID:containers[0].Id}})+"\n");response.end("{}");return;
   }
   if (request.method === "POST" && request.url === "/logs") {
     const db = new DatabaseSync(join(directory,"shipper.db"));db.exec("PRAGMA busy_timeout=5000; BEGIN");
     const insert = db.prepare("INSERT INTO deployment_logs(deployment_id,step,line,created_at) VALUES ('deployment-web-2','packaging',?,?)");
     for(let index=0;index<1500;index++) insert.run("Build output line " + index,1793531000);
-    db.exec("COMMIT");db.close();for(const stream of streams)stream.write(JSON.stringify({Type:"container",Action:"start",Actor:{ID:containers[0].Id}})+"\n");response.end("{}");return;
+    db.exec("COMMIT");db.close();
+    if(containers[2])containers[2].State=containers[2].State==="exited"?"stopped":"exited";
+    for(const stream of streams)stream.write(JSON.stringify({Type:"container",Action:"start",Actor:{ID:containers[0].Id}})+"\n");response.end("{}");return;
   }
   if (request.method === "POST" && request.url === "/metrics") {
     const db = new DatabaseSync(join(directory,"shipper.db"));db.exec("PRAGMA busy_timeout=5000");
