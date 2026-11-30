@@ -1,7 +1,7 @@
 import EditorActions from "./EditorActions";
 import DomainOptions, { DomainCertificate } from "./DomainOptions";
 import { createUniqueId, For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import { createQuery } from "@tanstack/solid-query";
+import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { api, post } from "../api";
 import { docs } from "../docs";
 import { useAuth } from "../context";
@@ -13,7 +13,7 @@ import DnsTarget from "./DnsTarget";
 
 export default function Domains(props: { application: Application; proxy?: ProxyConfig; services?: Service[]; service?: string; busy: boolean; save: (domains: Domain[]) => Promise<void>; configureService?: () => void; selectedHostname?: string }) {
   const saved = () => (props.application.domains ?? []).filter(d => !props.service || d.service === props.service);
-  const formId = createUniqueId(), auth = useAuth(), [domains, setDomains] = createSignal<Domain[]>(saved()), [hostname, setHostname] = createSignal(""), [lookup, setLookup] = createSignal(""), [httpsChoice, setHTTPS] = createSignal<boolean>(), [www, setWWW] = createSignal(false), [error, setError] = createSignal(""), [checks, setChecks] = createSignal<Record<string, boolean>>({});
+  const formId = createUniqueId(), auth = useAuth(), client = useQueryClient(), [domains, setDomains] = createSignal<Domain[]>(saved()), [hostname, setHostname] = createSignal(""), [lookup, setLookup] = createSignal(""), [httpsChoice, setHTTPS] = createSignal<boolean>(), [www, setWWW] = createSignal(false), [error, setError] = createSignal(""), [checks, setChecks] = createSignal<Record<string, boolean>>({});
   const groups = createMemo(() => [...new Set(domains().map(d => d.service || ""))]);
   const groupIDs = (service: string) => domains().filter(domain => (domain.service || "") === service).map(domain => domain.id);
   const [editing, setEditing] = createSignal<string | undefined>(saved().find(domain => domain.hostname === props.selectedHostname)?.id);
@@ -33,6 +33,16 @@ export default function Domains(props: { application: Application; proxy?: Proxy
   const route = (d: Domain) => JSON.stringify([d.id, d.hostname, d.service || "", d.https, d.primary, d.redirect, d.pathPrefix || "", !!d.stripPrefix, !!d.compress, !!d.maintenance, Object.entries(d.responseHeaders ?? {}).sort()]);
   const fingerprint = (items: Domain[]) => items.map(route).sort().join("\n");
   const dirty = () => fingerprint(domains()) !== fingerprint(saved());
+  let lastSaved = fingerprint(saved());
+  createEffect(() => {
+    const next = saved();
+    const fp = fingerprint(next);
+    if (fp !== lastSaved) {
+      const wasClean = fingerprint(domains()) === lastSaved;
+      lastSaved = fp;
+      if (wasClean) setDomains(next);
+    }
+  });
   const compose = () => props.application.method === "compose";
   const availableServices = () => {
     const deployed = props.services?.filter(s => s.port > 0 && !s.oneShot) ?? [];
@@ -66,7 +76,7 @@ export default function Domains(props: { application: Application; proxy?: Proxy
     setDomains(current => [...current, ...entries]); setHostname(""); setWWW(false); setHTTPS(undefined);
   }
   async function save(e: SubmitEvent) { e.preventDefault(); if (!dirty() || props.busy || !validateForm(e.currentTarget as HTMLFormElement)) return;setError("");try { await props.save(props.service ? [...(props.application.domains ?? []).filter(d => d.service !== props.service), ...domains()] : domains()); } catch (e) { setError((e as Error).message); } }
-  async function verify(domain: Domain) { setChecks(value => ({ ...value, [domain.id]: true }));setError("");try { await post(`/applications/${props.application.id}/domain-check`, { domainId: domain.id }, auth.session()?.csrfToken); } catch (e) { setError((e as Error).message); }finally { setChecks(value => ({ ...value, [domain.id]: false })); } }
+  async function verify(domain: Domain) { setChecks(value => ({ ...value, [domain.id]: true }));setError("");try { await post(`/applications/${props.application.id}/domain-check`, { domainId: domain.id }, auth.session()?.csrfToken); await client.invalidateQueries({ queryKey: ["applications", props.application.id] }); } catch (e) { setError((e as Error).message); }finally { setChecks(value => ({ ...value, [domain.id]: false })); } }
   const [now, setNow] = createSignal(Date.now() / 1000);
   const clock = setInterval(() => setNow(Date.now() / 1000), 15000);
   onCleanup(() => clearInterval(clock));
@@ -100,7 +110,7 @@ export default function Domains(props: { application: Application; proxy?: Proxy
       <div class="domain-add">
         <Show when={pickService()}><select class="input domain-service" aria-label="Domain service" value={service()} onChange={e => setService(e.currentTarget.value)}><option value="" disabled>Choose service</option><For each={availableServices()}>{s => <option value={s.name}>{s.name}</option>}</For></select></Show>
         <div class="field domain-add-field"><label for="new-domain">New domain</label><input class="input" id="new-domain" placeholder="app.example.com" value={hostname()} onInput={e => { setHostname(e.currentTarget.value); setWWW(false); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add(); } }} /></div>
-        <Show when={hostname() && props.proxy?.acmeEmail && !hostname().endsWith(".localhost")}><label class="check-field"><input type="checkbox" checked={https()} onChange={e => setHTTPS(e.currentTarget.checked)} />HTTPS</label></Show>
+        <Show when={hostname().trim() && props.proxy?.acmeEmail && !hostname().trim().toLowerCase().endsWith(".localhost")}><label class="check-field"><input type="checkbox" checked={https()} onChange={e => setHTTPS(e.currentTarget.checked)} />HTTPS</label></Show>
         <Show when={options.data?.canIncludeWWW && lookup() === hostname()}><label class="check-field"><input type="checkbox" checked={www()} onChange={e => setWWW(e.currentTarget.checked)} />Include www</label></Show>
         <Button icon="plus" onClick={add} disabled={!hostname().trim() || props.busy || compose() && !service()}>Add domain</Button>
       </div>
@@ -149,7 +159,7 @@ export default function Domains(props: { application: Application; proxy?: Proxy
         <section ref={editor} id={editorId} class="domain-editor" aria-labelledby={editorId + "-title"}>
           <h3 id={editorId + "-title"}>Edit route</h3>
           <div class="form-fields field-pairs domain-editor-grid">
-            <div class="field" classList={{ "field-wide": !pickService() }}><label for={"host-" + id}>Hostname</label><input id={"host-" + id} class="input" aria-label={"Hostname " + domain().hostname} value={domain().hostname} required onInput={e => update(id, { hostname: e.currentTarget.value.trim().toLowerCase(), ...(e.currentTarget.value.endsWith(".localhost") ? { https: false } : {}) })} /></div>
+            <div class="field" classList={{ "field-wide": !pickService() }}><label for={"host-" + id}>Hostname</label><input id={"host-" + id} class="input" aria-label={"Hostname " + domain().hostname} value={domain().hostname} required onInput={e => { const next = e.currentTarget.value.trim().toLowerCase(); update(id, { hostname: next, ...(next.endsWith(".localhost") ? { https: false } : {}) }); }} /></div>
             <Show when={pickService()}><div class="field"><label for={"service-" + id}>Service</label><select id={"service-" + id} class="input" aria-label={"Service for " + domain().hostname} value={domain().service || ""} onChange={e => move(id, e.currentTarget.value)}><For each={availableServices()}>{s => <option value={s.name}>{s.name}</option>}</For></select></div></Show>
             <div class="domain-toggles">
               <Show when={props.proxy?.acmeEmail || domain().https}><label class="check-field"><input type="checkbox" aria-label={"HTTPS for " + domain().hostname} checked={domain().https} disabled={domain().hostname.endsWith(".localhost")} onChange={e => update(id, { https: e.currentTarget.checked })} />HTTPS</label></Show>

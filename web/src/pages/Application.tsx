@@ -72,7 +72,7 @@ export default function ApplicationPage() {
   const visibleTabs = () => !managed() ? 1 : compact() ? (query.data?.application.config.database ? 4 : 3) : tabs().length;
   const tab = () => (() => { const list = tabs(); return search.tab === "variables" ? "env" : list.some(item => item.id === search.tab) ? String(search.tab) : "overview"; })();
   const serviceView = () => tab() === "overview" && app()?.method === "compose" && !!search.service;
-  const selectTab = (value: string) => setSearch({ tab: value, service: undefined, panel: undefined, section: undefined, route: undefined });
+  const selectTab = (value: string) => setSearch({ tab: value, deployment: undefined, service: undefined, panel: undefined, section: undefined, route: undefined });
   createEffect(() => { if (tab() !== "deployments" || !query.data?.deployments.some(d => operationPending(d.state))) return;setNow(Date.now()/1000);const timer=setInterval(() => setNow(Date.now()/1000),1000);onCleanup(() => clearInterval(timer)); });
   const busy = () => pending() || operationPending(app()?.latestDeployment?.state);
   createEffect(() => { document.title = (app()?.name ?? "Application") + " | Shipper"; });
@@ -94,7 +94,7 @@ export default function ApplicationPage() {
     };
   };
 
-  const historical=createQuery(()=>({queryKey:["applications",params.id,"deployment",search.deployment],enabled:!!search.deployment&&!!query.data&&!query.data.deployments.some(d=>d.id===search.deployment),queryFn:()=>api<Deployment>(`/applications/${params.id}/deployments/${search.deployment}`)}));
+  const historical=createQuery(()=>({queryKey:["applications",params.id,"deployment",search.deployment],enabled:tab()==="deployments"&&!!search.deployment&&!!query.data&&!query.data.deployments.some(d=>d.id===search.deployment),queryFn:()=>api<Deployment>(`/applications/${params.id}/deployments/${search.deployment}`)}));
   const currentDeployment=createMemo(()=>search.deployment?query.data?.deployments.find(d=>d.id===search.deployment)??historical.data:query.data?.deployments[0]);
   const deployments = () => query.data?.deployments ?? [];
   const visibleDeployments = createMemo(() => {
@@ -196,7 +196,7 @@ export default function ApplicationPage() {
       <Show when={tab() === "settings"}><ApplicationSettings application={a()} services={active()?.services?.map(service => service.name) ?? a()?.latestDeployment?.services?.map(service => service.name)} showSource={search.section === "source"} section={typeof search.section === "string" ? search.section : undefined} selectSection={value => setSearch({ section: value === "general" ? undefined : value })} busy={busy()} save={saveConfig} rename={rename} remove={remove} /></Show>
     </>}</Show>
     <Show when={review()}>{r=><ChangeReview application={app()?.name} icon={app()?.config.database ? "database" : "box"} subject={app()?.config.database ? "database" : "application"} summary={r().summary} note={r().note} compose={app()?.method === "compose"} hooks={{ before: app()?.config.hooks, after: r().config.hooks }} variables={{ before: app()?.config.variables, after: r().config.variables }} plan={r().plan} close={closeReview} apply={applyReview}/>}</Show>
-    <Show when={rollback()}>{value=><ChangeReview title="Roll back" confirm="Roll back" application={app()?.name} release={value()} plan={value().plan} close={()=>setRollback(undefined)} apply={applyRollback}/>}</Show>
+    <Show when={rollback()}>{value=><ChangeReview title="Roll back" confirm="Roll back" application={app()?.name} icon={app()?.config.database ? "database" : "box"} subject={app()?.config.database ? "database" : "application"} release={value()} plan={value().plan} close={()=>setRollback(undefined)} apply={applyRollback}/>}</Show>
     <Show when={confirming()}>{value => <ConfirmDialog
       title={(value().action === "stop" ? "Stop " : "Restart ") + (value().service ?? app()?.name) + "?"}
       message={value().action === "stop" ? "It stops serving until you start it again." : "Requests may fail while its containers restart."}
