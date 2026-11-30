@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/matyas-toth/shipperkit/compare/v1.0.0...v1.0.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* 32 post-1.0 polish, UX, performance, backend, and CLI fixes (pass 2) ([#116](https://github.com/matyas-toth/shipperkit/issues/116)) ([cb9273d](https://github.com/matyas-toth/shipperkit/commit/cb9273dbff9c296b757344140ba78d7c6eea488a))
+* implement 31 post-1.0 UI, UX, and DX polish fixes ([#114](https://github.com/matyas-toth/shipperkit/issues/114)) ([8ad6b9d](https://github.com/matyas-toth/shipperkit/commit/8ad6b9dd3ffbc85d77f738628d12398893486b6c))
+
 ## [1.0.0](https://github.com/matyas-toth/shipperkit/compare/v1.0.0-rc.43...v1.0.0) (2026-11-28)
 
 
