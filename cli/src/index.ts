@@ -5,13 +5,23 @@ import { Client } from "./client";
 import { resolveAuth } from "./config";
 import { create, deploy, lifecycle, openApplication, remove, resolveApplication, showApp, showApps } from "./apps";
 import { deployLocal } from "./local";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { doctor } from "./doctor";
 import { logs } from "./logs";
 import { api } from "./api";
-import { fail, setColor } from "./output";
+import { fail, printJson, setColor } from "./output";
 
-const version = "0.1.0";
+function readVersion() {
+  try {
+    const pkg = JSON.parse(readFileSync(join(__dirname, "../package.json"), "utf8")) as { version?: string };
+    return pkg.version || "0.1.0";
+  } catch {
+    return "0.1.0";
+  }
+}
+
+const version = readVersion();
 
 type GlobalOptions = {
   json?: boolean;
@@ -163,7 +173,8 @@ program
     configure(command);
     const app = await resolveApplication(client(command), name);
     const url = openApplication(app);
-    process.stdout.write(url + "\n");
+    if (json(command)) printJson({ url });
+    else process.stdout.write(url + "\n");
   });
 
 program

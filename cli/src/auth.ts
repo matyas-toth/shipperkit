@@ -25,11 +25,11 @@ export async function promptInstanceUrl(initial?: string) {
 
 function openBrowser(url: string) {
   try {
-    if (process.platform === "win32") {
-      spawn("rundll32", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
-      return;
-    }
-    spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+    const child = process.platform === "win32"
+      ? spawn("rundll32", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" })
+      : spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
   } catch {
     // The URL is printed for manual opening.
   }
@@ -162,5 +162,5 @@ export function logout(json = false) {
   }
   if (config) process.stdout.write(statusText("Signed out") + "\n");
   else process.stdout.write(muted("No local CLI session was stored.") + "\n");
-  process.stdout.write(muted("The token remains valid until it expires. Revoke it in System > Access tokens.") + "\n");
+  process.stdout.write(muted("The token remains valid until it expires. Revoke it in Settings > Access tokens.") + "\n");
 }
