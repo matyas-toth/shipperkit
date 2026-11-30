@@ -38,7 +38,7 @@ export default function Networking(props: {
       copyTimer = setTimeout(() => setCopied(""), 1500);
     } catch { /* clipboard unavailable */ }
   }
-  const validPorts = () => ports().filter(port => port.hostPort >= 1024);
+  const validPorts = () => ports().filter(port => port.hostPort >= 1024 && port.hostPort <= 65535);
   const address = () => props.host + (props.port ? ":" + props.port : "");
   const domainPort = () => domainPorts[props.engine ?? ""];
   const endpoint = () => (props.domain ?? "").trim() ? (props.domain ?? "").trim().toLowerCase() + ":" + domainPort() : "";

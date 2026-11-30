@@ -1653,8 +1653,6 @@ input::placeholder {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
@@ -1759,6 +1757,20 @@ input::placeholder {
   border-top: 0.5px solid var(--border-muted);
   padding-top: 24px;
   margin-top: 24px;
+}
+.volume-settings.compact {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.volume-settings .section-toolbar > .empty-inline {
+  margin: 0;
+}
+.volume-settings .section-toolbar > .button:only-child {
+  margin-left: auto;
+}
+.volume-settings.compact .section-toolbar:last-child {
+  margin-bottom: 0;
 }
 .volume-row {
   display: grid;
@@ -11341,6 +11353,9 @@ body:has(.confirm-dialog) .page-actions {
 .user-form .form-fields > .password-field {
   margin-bottom: 12px;
 }
+.user-form .form-fields > .user-access {
+  margin-bottom: 12px;
+}
 .user-access legend {
   margin-bottom: 8px;
   font-size: 13px;
@@ -11467,6 +11482,9 @@ body:has(.confirm-dialog) .page-actions {
 
 .user-form .password-field input {
   padding-right: 72px;
+}
+.user-form .password-field .input {
+  margin-bottom: 0;
 }
 
 .provider-fields .password-field .input {
@@ -11640,12 +11658,16 @@ body:has(.confirm-dialog) .page-actions {
   font-size: 12px;
   font-weight: 540;
 }
-.auth-card .form-fields > .input:not(.auth-file):not(.auth-key) {
+.auth-card .form-fields > .input {
   height: 42px;
   margin-bottom: 16px;
   border-radius: 10px;
   background: #101010;
   font-size: 14px;
+}
+.auth-card .form-fields > .auth-key {
+  height: auto;
+  font-size: 13px;
 }
 .auth-providers {
   display: grid;
@@ -12203,22 +12225,24 @@ input[type="checkbox"]:disabled {
 /* First-run restore and the recovery instructions share the auth card. */
 .auth-file {
   width: 100%;
-  height: auto;
-  min-height: 42px;
+  height: 42px;
   margin-bottom: 16px;
-  padding: 6px 10px;
+  padding: 6px 10px 4px;
   border-radius: 10px;
   background: #101010;
   color: var(--secondary);
+  line-height: 30px;
 }
 .auth-file::file-selector-button {
+  height: 30px;
   margin-right: 10px;
-  padding: 6px 10px;
+  padding: 0 10px;
   border: 0;
   border-radius: 6px;
   background: var(--layer-02);
   color: var(--text);
   font: inherit;
+  line-height: 30px;
   cursor: pointer;
 }
 .auth-key {
@@ -13731,6 +13755,7 @@ input[type="checkbox"]:disabled {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 .variables-search {
   flex: 0 1 280px;
@@ -13774,6 +13799,8 @@ input[type="checkbox"]:disabled {
 }
 
 .retention-dialog {
+  display: flex;
+  flex-direction: column;
   width: min(560px, calc(100vw - 32px));
   overflow: hidden;
 }
@@ -13849,6 +13876,9 @@ input[type="checkbox"]:disabled {
   }
   .source-entry-actions {
     align-items: stretch;
+  }
+  .domain-card .domain-identity {
+    flex-basis: 150px;
   }
   .domain-card-heading .toolbar-actions > .button.icon-button.small {
     width: 38px;

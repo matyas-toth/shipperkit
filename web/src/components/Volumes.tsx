@@ -6,12 +6,14 @@ export default function Volumes(props: { values: PersistentVolume[]; change: (va
   const id = createUniqueId();
   const update = (index: number, patch: Partial<PersistentVolume>) =>
     props.change(props.values.map((volume, i) => i === index ? { ...volume, ...patch } : volume));
-  return <section class="volume-settings">
-    <div class="section-toolbar" classList={{ "toolbar-end": !!props.compact }}>
-      <Show when={!props.compact}><h2>Persistent volumes</h2></Show>
+  return <section class="volume-settings" classList={{ compact: !!props.compact }}>
+    <div class="section-toolbar">
+      <Show when={!props.compact} fallback={<Show when={!props.values.length}><p class="empty-inline">No persistent volumes</p></Show>}>
+        <h2>Persistent volumes</h2>
+      </Show>
       <Button icon="plus" onClick={() => props.change([...props.values, { name: "", path: "" }])}>Add volume</Button>
     </div>
-    <Show when={props.values.length} fallback={<p class="empty-inline">No persistent volumes</p>}>
+    <Show when={props.values.length}>
       <div class="volume-header" aria-hidden="true"><span>Volume name</span><span>Container path</span><span /></div>
     </Show>
     <Index each={props.values}>{(volume, index) => <div class="volume-row">
