@@ -117,10 +117,22 @@ func (d *Docker) Snapshot(ctx context.Context) (Snapshot, error) {
 	return snapshot, nil
 }
 
+func isRelevantContainerAction(action string) bool {
+	switch action {
+	case "create", "start", "restart", "stop", "kill", "die", "destroy", "pause", "unpause", "oom", "rename", "update", "health_status":
+		return true
+	}
+	return strings.HasPrefix(action, "health_status:")
+}
+
 func (d *Docker) Subscribe(ctx context.Context) (<-chan struct{}, <-chan error) {
 	changes := make(chan struct{}, 1)
 	errs := make(chan error, 1)
-	stream := d.client.Events(ctx, client.EventsListOptions{Filters: make(client.Filters).Add("type", "container")})
+	filters := make(client.Filters).Add("type", "container")
+	if d.Instance != "" {
+		filters = filters.Add("label", "io.shipper.managed=true")
+	}
+	stream := d.client.Events(ctx, client.EventsListOptions{Filters: filters})
 	go func() {
 		defer close(changes)
 		defer close(errs)
@@ -128,9 +140,12 @@ func (d *Docker) Subscribe(ctx context.Context) (<-chan struct{}, <-chan error) 
 			select {
 			case <-ctx.Done():
 				return
-			case _, ok := <-stream.Messages:
+			case msg, ok := <-stream.Messages:
 				if !ok {
 					return
+				}
+				if !isRelevantContainerAction(string(msg.Action)) {
+					continue
 				}
 				select {
 				case changes <- struct{}{}:
