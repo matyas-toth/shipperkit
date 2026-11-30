@@ -66,11 +66,12 @@ function DialogPanel(props: { close: () => void; done: () => void; initial: Upda
       const nodes = Array.from(panel.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],input,summary"));
       if (!nodes.length) return;
       const first = nodes[0], last = nodes[nodes.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      if (!panel.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", key);
-    onCleanup(() => { stop(); document.removeEventListener("keydown", key); previous?.focus(); });
+    onCleanup(() => { stop(); document.removeEventListener("keydown", key); if (previous?.isConnected) previous.focus(); });
   });
   onCleanup(stop);
 
@@ -95,7 +96,9 @@ function DialogPanel(props: { close: () => void; done: () => void; initial: Upda
           </li>}</For>
         </ol>
       </Show>
-      <div class="update-status-line" role="status"><span classList={{ "status-dot": true, "is-running": busy() }} /><span>{message()}</span></div>
+      <Show when={status().state !== "failed"}>
+        <div class="update-status-line" role="status"><span classList={{ "status-dot": true, "is-running": busy() }} /><span>{message()}</span></div>
+      </Show>
       <Show when={status().log}><details class="update-log"><summary>Update log</summary><pre>{status().log}</pre></details></Show>
       <Show when={status().state === "failed"}>
         <a class="docs-link update-dialog-docs" href={docs("updates/")} target="_blank" rel="noreferrer">Update troubleshooting</a>

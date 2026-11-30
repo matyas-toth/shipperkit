@@ -18,14 +18,17 @@ export default function Updates() {
   const locked = () => busy() || active() || !data()?.enabled;
 
   async function check() {
+    if (busy()) return;
     setBusy(true); setError("");
     try { await updates.check(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function save(channel: "main" | "nightly", auto: boolean) {
+    if (locked()) return;
     setBusy(true); setError("");
     try { await updates.save(channel, auto); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function apply() {
+    if (locked()) return;
     setBusy(true); setError("");
     try { await updates.apply(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -60,7 +63,7 @@ export default function Updates() {
         <div class="update-failed-banner" role="alert">
           <span class="update-banner-icon"><Icon name="warning" /></span>
           <div><strong>Update failed</strong><p>{status()?.message || "Shipper restored the previous release."}</p></div>
-          <Show when={available()}><Button small variant="ghost" onClick={() => void apply()}>Try again</Button></Show>
+          <Show when={available()}><Button small variant="ghost" disabled={locked()} onClick={() => void apply()}>Try again</Button></Show>
           <Button small variant="ghost" onClick={updates.open}>Details</Button>
           <a class="docs-link" href={docs("recovery/")} target="_blank" rel="noreferrer">Recovery guide</a>
         </div>
@@ -80,7 +83,7 @@ export default function Updates() {
         <div class="update-auto-banner" role="status">
           <Icon name="refresh" />
           <span>Auto update is on. Shipper will install {available()!.version} automatically.</span>
-          <Button small variant="ghost" onClick={() => void apply()}>Update now</Button>
+          <Button small variant="ghost" disabled={locked()} onClick={() => void apply()}>Update now</Button>
         </div>
       </Show>
 
