@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch, createEffect, createSignal } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createSignal, onCleanup } from "solid-js";
 import { useAuth } from "../context";
 import { post } from "../api";
 import type { Session } from "../types";
@@ -13,6 +13,9 @@ export default function FactorGate() {
   const [recovery, setRecovery] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
+  const [copied, setCopied] = createSignal(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
   const [currentPassword, setCurrentPassword] = createSignal("");
   const [newPassword, setNewPassword] = createSignal("");
   const [confirmPassword, setConfirmPassword] = createSignal("");
@@ -48,6 +51,17 @@ export default function FactorGate() {
     try { await auth.logout(); }
     catch (e) { setError((e as Error).message); }
   }
+  async function copyCodes() {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(codes().join("\n"));
+      setCopied(true);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError("The codes could not be copied");
+    }
+  }
   return <AuthShell>
     <section class="auth-form auth-card factor-gate">
       <header class="auth-card-head">
@@ -58,7 +72,7 @@ export default function FactorGate() {
         <Match when={codes().length}>
           <ul class="factor-codes mono"><For each={codes()}>{value => <li>{value}</li>}</For></ul>
           <div class="form-actions">
-            <Button variant="ghost" icon="copy" onClick={() => void navigator.clipboard.writeText(codes().join("\n")).catch(() => setError("The codes could not be copied"))}>Copy codes</Button>
+            <Button variant="ghost" icon={copied() ? "check" : "copy"} onClick={() => void copyCodes()}>{copied() ? "Copied" : "Copy codes"}</Button>
             <Button variant="primary" onClick={() => auth.accept({ ...auth.session()!, recoveryCodes: undefined })}>Done</Button>
           </div>
         </Match>

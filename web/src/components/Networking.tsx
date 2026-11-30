@@ -1,4 +1,4 @@
-import { For, Index, Show, createSignal, createUniqueId, type JSX } from "solid-js";
+import { For, Index, Show, createSignal, createUniqueId, onCleanup, type JSX } from "solid-js";
 import type { NetworkAccess, PublishedPort, Service } from "../types";
 import { Button, IconButton } from "./Controls";
 import DnsTarget from "./DnsTarget";
@@ -28,7 +28,17 @@ export default function Networking(props: {
   const updatePort = (index: number, patch: Partial<PublishedPort>) => update({ ports: ports().map((port, i) => i === index ? { ...port, ...patch } : port) });
   const newPort = (): PublishedPort => ({ service: props.services?.[0]?.name, protocol: "tcp", bindIP: "0.0.0.0", hostPort: 0, containerPort: 0 });
   const [copied, setCopied] = createSignal("");
-  async function copy(value: string) { try { await navigator.clipboard.writeText(value); setCopied(value); setTimeout(() => setCopied(""), 1500); } catch { /* clipboard unavailable */ } }
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(value);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopied(""), 1500);
+    } catch { /* clipboard unavailable */ }
+  }
+  const validPorts = () => ports().filter(port => port.hostPort >= 1024);
   const address = () => props.host + (props.port ? ":" + props.port : "");
   const domainPort = () => domainPorts[props.engine ?? ""];
   const endpoint = () => (props.domain ?? "").trim() ? (props.domain ?? "").trim().toLowerCase() + ":" + domainPort() : "";
@@ -84,7 +94,7 @@ export default function Networking(props: {
           <div class="network-row-actions"><button type="button" class="network-remove" aria-label={"Remove port " + (index + 1)} onClick={() => update({ ports: ports().filter((_, i) => i !== index) })}>Remove</button></div>
         </div>}</Index>
       </div>
-      <Show when={!props.conflictPort}><div class="network-hint"><Icon name="globe" /><span>Open {ports().map(port => port.hostPort + "/" + port.protocol).join(", ")} in your firewall before clients connect.</span></div></Show>
+      <Show when={!props.conflictPort && validPorts().length}><div class="network-hint"><Icon name="globe" /><span>Open {validPorts().map(port => port.hostPort + "/" + port.protocol).join(", ")} in your firewall before clients connect.</span></div></Show>
     </Show>
   </section>;
 
@@ -111,7 +121,7 @@ export default function Networking(props: {
           </div>
           <Show when={endpoint() && !props.domainError}>
             <div class="network-tls-endpoint">
-              <div class="network-endpoint-value"><code>{endpoint()}</code><IconButton icon={copied() === endpoint() ? "check" : "copy"} ghost label="Copy endpoint" onClick={() => void copy(endpoint())} /></div>
+              <div class="network-endpoint-value"><code>{endpoint()}</code><IconButton icon={copied() === endpoint() ? "check" : "copy"} ghost label={copied() === endpoint() ? "Copied" : "Copy endpoint"} onClick={() => void copy(endpoint())} /></div>
             </div>
           </Show>
         </div>

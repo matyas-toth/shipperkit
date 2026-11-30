@@ -36,7 +36,19 @@ export default function ContainerDrawer(props: { container: Container; stats?: {
     ...(props.container.project ? [["Compose project", props.container.project]] : []),
     ...(props.container.service ? [["Service", props.container.service]] : []),
   ];
-  async function copy() { try { await navigator.clipboard.writeText(props.container.id); setCopied(true); } catch { setCopyError("The container ID could not be copied"); } }
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
+  async function copy() {
+    setCopyError("");
+    try {
+      await navigator.clipboard.writeText(props.container.id);
+      setCopied(true);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopyError("The container ID could not be copied");
+    }
+  }
   return <Portal>
     <div class="drawer-scrim" onClick={props.close} />
     <div ref={panel} class="drawer" role="dialog" aria-modal="true" aria-labelledby="container-title">

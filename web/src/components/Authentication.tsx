@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { api, post } from "../api";
@@ -141,9 +141,16 @@ function ProviderCard(props: { item: AuthProviderSettings; remove: () => void })
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
   async function copyCallback() {
-    try { await navigator.clipboard.writeText(props.item.callback); setCopied(true); setTimeout(() => setCopied(false), 1600); }
-    catch { setError("The callback could not be copied"); }
+    setError("");
+    try {
+      await navigator.clipboard.writeText(props.item.callback);
+      setCopied(true);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopied(false), 1600);
+    } catch { setError("The callback could not be copied"); }
   }
   return <article class="provider-card" classList={{ "is-enabled": props.item.enabled, "is-collapsed": !open() }}>
     <header>

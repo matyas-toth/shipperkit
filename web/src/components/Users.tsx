@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { api, post } from "../api";
@@ -95,6 +95,9 @@ export default function Users() {
   const [resetDone, setResetDone] = createSignal(false);
   const [activity, setActivity] = createSignal<User>();
   const [confirming, setConfirming] = createSignal<{ action: ConfirmAction; user: User }>();
+  const [copied, setCopied] = createSignal(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
   const query = createQuery(() => ({ queryKey: ["users"], queryFn: () => api<{ items: User[] }>("/users") }));
   const audit = createQuery(() => ({
     queryKey: ["users", activity()?.id, "audit"],
@@ -159,8 +162,15 @@ export default function Users() {
     finally { setBusy(false); }
   }
   async function copyPassword(value: string) {
-    try { await navigator.clipboard.writeText(value); }
-    catch { setError("The password could not be copied"); }
+    setError("");
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError("The password could not be copied");
+    }
   }
   return <section class="settings-section" id="users">
     <div class="section-toolbar"><h2>Users</h2><Button variant="primary" icon="plus" onClick={openCreate}>Add user</Button></div>
@@ -235,7 +245,7 @@ export default function Users() {
                   <input id="new-user-password" class="input mono" type="text" autocomplete="off" required minlength={12} maxlength={72} value={password()} onInput={e => setPassword(e.currentTarget.value)} />
                   <span class="password-actions">
                     <IconButton icon="refresh" small label="Generate password" ghost onClick={() => setPassword(generatePassword())} />
-                    <IconButton icon="copy" small label="Copy password" ghost onClick={() => void copyPassword(password())} />
+                    <IconButton icon={copied() ? "check" : "copy"} small label={copied() ? "Password copied" : "Copy password"} ghost onClick={() => void copyPassword(password())} />
                   </span>
                 </div>
               </Show>
@@ -249,8 +259,9 @@ export default function Users() {
             <div><dt>Role</dt><dd>{roles.find(item => item.value === user().role)?.label}</dd></div>
             <Show when={mode() === "temporary"}><div><dt>Temporary password</dt><dd class="mono">{password()}</dd></div></Show>
           </dl>
+          <Show when={error()}><ErrorNotice message={error()} /></Show>
           <div class="form-actions">
-            <Show when={mode() === "temporary"}><Button variant="ghost" icon="copy" onClick={() => void copyPassword(password())}>Copy password</Button></Show>
+            <Show when={mode() === "temporary"}><Button variant="ghost" icon={copied() ? "check" : "copy"} onClick={() => void copyPassword(password())}>{copied() ? "Copied" : "Copy password"}</Button></Show>
             <Button variant="primary" onClick={closeCreate}>Done</Button>
           </div>
         </div>}</Show>
@@ -272,17 +283,20 @@ export default function Users() {
                 <input id="reset-user-password" class="input mono" type="text" autocomplete="off" required minlength={12} maxlength={72} value={resetPassword()} onInput={e => setResetPassword(e.currentTarget.value)} />
                 <span class="password-actions">
                   <IconButton icon="refresh" small label="Generate password" ghost onClick={() => setResetPassword(generatePassword())} />
-                  <IconButton icon="copy" small label="Copy password" ghost onClick={() => void copyPassword(resetPassword())} />
+                  <IconButton icon={copied() ? "check" : "copy"} small label={copied() ? "Password copied" : "Copy password"} ghost onClick={() => void copyPassword(resetPassword())} />
                 </span>
               </div>
             </div>
             <Show when={error()}><ErrorNotice message={error()} /></Show>
             <div class="form-actions"><Button variant="ghost" disabled={busy()} onClick={() => setResetting(undefined)}>Cancel</Button><Button type="submit" variant="primary" disabled={busy()}>Reset password</Button></div>
           </Show>
-          <Show when={resetDone()}><div class="form-actions">
-            <Button variant="ghost" icon="copy" onClick={() => void copyPassword(resetPassword())}>Copy password</Button>
-            <Button variant="primary" onClick={() => setResetting(undefined)}>Done</Button>
-          </div></Show>
+          <Show when={resetDone()}>
+            <Show when={error()}><ErrorNotice message={error()} /></Show>
+            <div class="form-actions">
+              <Button variant="ghost" icon={copied() ? "check" : "copy"} onClick={() => void copyPassword(resetPassword())}>{copied() ? "Copied" : "Copy password"}</Button>
+              <Button variant="primary" onClick={() => setResetting(undefined)}>Done</Button>
+            </div>
+          </Show>
         </form>
       </div>
     </Portal>}</Show>
