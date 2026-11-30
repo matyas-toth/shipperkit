@@ -85,7 +85,7 @@ export default function Authentication() {
     <Show when={error()}><ErrorNotice message={error()} /></Show>
     <dl class="settings-group">
       <div class="setting-row"><dt>Email and password</dt><dd class="method-control">
-        <label class="update-switch"><input type="checkbox" aria-label="Enable email and password sign-in" checked={settings.data?.passwordEnabled ?? true} disabled={busy() || !settings.data} onChange={event => void savePassword(event.currentTarget.checked)} /><span class="update-switch-track" /></label>
+        <label class="update-switch"><input type="checkbox" role="switch" aria-label="Enable email and password sign-in" checked={settings.data?.passwordEnabled ?? true} disabled={busy() || !settings.data} onChange={event => void savePassword(event.currentTarget.checked)} /><span class="update-switch-track" aria-hidden="true" /></label>
         <span class="method-state">{settings.data?.passwordEnabled ? "Enabled" : "Disabled"}</span>
       </dd></div>
     </dl>
@@ -166,9 +166,9 @@ function ProviderCard(props: { item: AuthProviderSettings; remove: () => void })
           value={secret()} onInput={e => setSecret(e.currentTarget.value)} />
         <span class="secret-state">{props.item.hasSecret ? "Saved" : "Not set"}</span>
       </div>
-      <label for={"callback-" + props.item.provider}>Callback</label>
+      <span id={"callback-label-" + props.item.provider}>Callback</span>
       <div class="callback-field">
-        <code id={"callback-" + props.item.provider}>{props.item.callback}</code>
+        <code aria-labelledby={"callback-label-" + props.item.provider}>{props.item.callback}</code>
         <IconButton icon={copied() ? "check" : "copy"} label={copied() ? "Callback copied" : "Copy callback"} ghost onClick={() => void copyCallback()} />
       </div>
     </div>
@@ -176,7 +176,7 @@ function ProviderCard(props: { item: AuthProviderSettings; remove: () => void })
     <details class="provider-help"><summary>Setup steps</summary><ol><For each={copy().help}>{step => <li>{step}</li>}</For></ol></details>
     <Show when={error()}><ErrorNotice message={error()} /></Show>
     <footer>
-      <span class="provider-enable"><label class="update-switch"><input type="checkbox" aria-label={"Enable " + copy().label + " sign-in"} checked={enabled()} onChange={e => setEnabled(e.currentTarget.checked)} /><span class="update-switch-track" /></label><span>{enabled() ? "Enabled" : "Disabled"}</span></span>
+      <span class="provider-enable"><label class="update-switch"><input type="checkbox" role="switch" aria-label={"Enable " + copy().label + " sign-in"} checked={enabled()} onChange={e => setEnabled(e.currentTarget.checked)} /><span class="update-switch-track" aria-hidden="true" /></label><span>{enabled() ? "Enabled" : "Disabled"}</span></span>
       <div class="provider-actions">
         <Button small variant="ghost" disabled={busy() || !props.item.configured || !props.item.enabled} onClick={() => void test()}>Test sign-in</Button>
         <Button small variant="ghost" disabled={busy() || !props.item.configured} onClick={props.remove}>Remove</Button>

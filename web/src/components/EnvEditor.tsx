@@ -15,14 +15,7 @@ export default function EnvEditor(props: { value: string; label: string; invalid
       <pre class="env-editor-highlight" aria-hidden="true" style={{ "min-width": `max(100%, calc(${width()}ch + 32px))` }}><For each={lines()}>{line => <span class="env-line">{highlight(line)}{"\n"}</span>}</For></pre>
       <textarea class="env-editor-input" aria-label={props.label} spellcheck={false} autocomplete="off" autocapitalize="off" wrap="off"
         rows={lines().length} style={{ width: `max(100%, calc(${width()}ch + 32px))` }} value={props.value}
-        onInput={event => props.change(event.currentTarget.value)}
-        onKeyDown={event => {
-          if (event.key !== "Tab" || event.shiftKey) return;
-          event.preventDefault();
-          const input = event.currentTarget, start = input.selectionStart;
-          input.setRangeText("  ", start, input.selectionEnd, "end");
-          props.change(input.value);
-        }} />
+        onInput={event => props.change(event.currentTarget.value)} />
     </div>
   </div>;
 }

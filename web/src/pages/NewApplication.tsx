@@ -371,7 +371,7 @@ export default function NewApplication() {
     finally { if (!disposed) setPending(false); }
   }
   function addVariables() {
-    setConfig("variables", [...config.variables, ...missing().map(v => ({ ...emptyVariable(), name: v }))].slice(0, 128));
+    setConfig("variables", [...config.variables, ...missing().map(v => ({ ...emptyVariable(), name: v }))].slice(0, 256));
     setEnvKey(v => v + 1);
     setEnvOpen(true);
   }
