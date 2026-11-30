@@ -1220,6 +1220,7 @@ input::placeholder {
 }
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
@@ -13383,14 +13384,19 @@ input[type="checkbox"]:disabled {
 .editor-action-row:has(.editor-unsaved) {
   justify-content: flex-end;
 }
+.editor-unsaved-short {
+  display: none;
+}
 @media (width < 48rem) {
   .editor-unsaved {
-    font-size: 0;
     padding-inline-start: 8px;
-  }
-  .editor-unsaved::after {
-    content: "Unsaved";
     font-size: 13px;
+  }
+  .editor-unsaved-full {
+    display: none;
+  }
+  .editor-unsaved-short {
+    display: inline;
   }
 }
 

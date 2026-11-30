@@ -32,7 +32,7 @@ export default function EditorActions(props: { docked?: boolean; measure?: "form
     onCleanup(() => observer.disconnect());
   });
   const unsaved = () => <Show when={props.revert}>{revert => <>
-    <span class="editor-unsaved" role="status">You have unsaved changes</span>
+    <span class="editor-unsaved" role="status"><span class="editor-unsaved-full">You have unsaved changes</span><span class="editor-unsaved-short">Unsaved</span></span>
     <Button variant="ghost" onClick={revert()}>Revert</Button>
   </>}</Show>;
   return <><Show when={props.inlineWhenFits}><div ref={anchor} class="editor-actions-anchor" /></Show>
