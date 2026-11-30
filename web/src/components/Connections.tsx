@@ -3,7 +3,7 @@ import { Portal } from "solid-js/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { post } from "../api";
 import { useAuth } from "../context";
-import { Button, ErrorNotice, IconButton } from "./Controls";
+import { Button, ConfirmDialog, ErrorNotice, IconButton, useDialogFocus } from "./Controls";
 import { ChoiceCards } from "./Choices";
 import type { Connection } from "../types";
 import { useConnections } from "./SourceFields";
@@ -29,8 +29,23 @@ export default function Connections() {
     [appID, setAppID] = createSignal(""),
     [installation, setInstallation] = createSignal(""),
     [key, setKey] = createSignal(""),
-    [allowPrivate, setAllowPrivate] = createSignal(false);
+    [allowPrivate, setAllowPrivate] = createSignal(false),
+    [copiedField, setCopiedField] = createSignal<"" | "url" | "secret">(""),
+    [editPanel, setEditPanel] = createSignal<HTMLDivElement>();
   let connectButton: HTMLButtonElement | undefined;
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copyTimer));
+  async function copyWebhookValue(field: "url" | "secret", value: string) {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => setCopiedField(""), 1600);
+    } catch {
+      setError("The webhook value could not be copied");
+    }
+  }
   function closeConnect() {
     setConnecting(false);
     setError("");
@@ -123,13 +138,8 @@ export default function Connections() {
     }
   }
   async function remove(id: string) {
-    setError("");
-    try {
-      await post(`/connections/${id}/delete`, {}, auth.session()?.csrfToken);
-      await client.invalidateQueries({ queryKey: ["connections"] });
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await post(`/connections/${id}/delete`, {}, auth.session()?.csrfToken);
+    await client.invalidateQueries({ queryKey: ["connections"] });
   }
   function openCustom() {
     setConnecting(false);
@@ -144,9 +154,10 @@ export default function Connections() {
     setError("");
     setEditing(true);
   }
+  useDialogFocus(() => editing() ? editPanel() : undefined, () => setEditing(false), { canClose: () => !busy(), initialFocus: "#connection-name" });
   createEffect(() => {
-    if (!editing()) return;
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy()) setEditing(false); };
+    if (!connecting()) return;
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy()) { event.preventDefault(); closeConnect(); } };
     document.addEventListener("keydown", key);
     onCleanup(() => document.removeEventListener("keydown", key));
   });
@@ -236,28 +247,38 @@ export default function Connections() {
           </tbody>
         </table>
       </div>
-      <Show when={disconnect()}>{item => <div class="inline-confirm" role="group" aria-label="Disconnect connection">
-        <strong>Disconnect {item().name}?</strong>
-        <Button variant="ghost" onClick={() => setDisconnect(undefined)}>Cancel</Button>
-        <Button class="danger-button" onClick={async () => { const id = item().id; setDisconnect(undefined); await remove(id); }}>Disconnect</Button>
-      </div>}</Show>
+      <Show when={disconnect()}>{item => <ConfirmDialog
+        title={"Disconnect " + item().name + "?"}
+        message="Applications using this connection will lose access to its repository or registry."
+        confirm="Disconnect"
+        danger
+        close={() => setDisconnect(undefined)}
+        run={() => remove(item().id)} />}</Show>
       <Show when={webhook()}>
         {(value) => (
           <div class="form-fields connection-form">
             <label for="source-webhook-url">Webhook URL</label>
-            <input
-              id="source-webhook-url"
-              class="input mono"
-              readonly
-              value={location.origin + value().path}
-            />
+            <div class="token-reveal-row">
+              <input
+                id="source-webhook-url"
+                class="input mono"
+                readonly
+                value={location.origin + value().path}
+                onFocus={e => e.currentTarget.select()}
+              />
+              <IconButton icon={copiedField() === "url" ? "check" : "copy"} label={copiedField() === "url" ? "Webhook URL copied" : "Copy webhook URL"} onClick={() => void copyWebhookValue("url", location.origin + value().path)} />
+            </div>
             <label for="source-webhook-secret">Webhook secret</label>
-            <input
-              id="source-webhook-secret"
-              class="input mono"
-              readonly
-              value={value().secret}
-            />
+            <div class="token-reveal-row">
+              <input
+                id="source-webhook-secret"
+                class="input mono"
+                readonly
+                value={value().secret}
+                onFocus={e => e.currentTarget.select()}
+              />
+              <IconButton icon={copiedField() === "secret" ? "check" : "copy"} label={copiedField() === "secret" ? "Webhook secret copied" : "Copy webhook secret"} onClick={() => void copyWebhookValue("secret", value().secret)} />
+            </div>
             <Button variant="ghost" onClick={() => setWebhook(undefined)}>
               Hide webhook
             </Button>
@@ -267,7 +288,7 @@ export default function Connections() {
       <Show when={editing()}>
         <Portal>
           <div class="drawer-scrim" onClick={() => { if (!busy()) setEditing(false); }} />
-          <div class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="custom-connection-title">
+          <div ref={setEditPanel} class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="custom-connection-title">
             <div class="drawer-toolbar">
               <h2 id="custom-connection-title">{editingId() ? "Edit connection" : "Add custom connection"}</h2>
               <div class="drawer-actions"><IconButton icon="close" label="Close" ghost disabled={busy()} onClick={() => setEditing(false)} /></div>

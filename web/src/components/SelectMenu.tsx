@@ -64,13 +64,13 @@ export default function SelectMenu() {
     highlight();
   };
 
-  const step = (current: OpenMenu, direction: number) => {
-    let index = current.active;
+  const step = (current: OpenMenu, direction: number, from = current.active) => {
+    let index = from;
     for (let count = 0; count < current.entries.length; count++) {
       index = (index + direction + current.entries.length) % current.entries.length;
       if (!current.entries[index].disabled) return index;
     }
-    return current.active;
+    return from;
   };
 
   const open = (select: HTMLSelectElement, active?: number) => {
@@ -170,7 +170,7 @@ export default function SelectMenu() {
         case "End": {
           event.preventDefault();
           const start = event.key === "Home" ? 0 : current.entries.length - 1;
-          const index = current.entries[start].disabled ? step(current, event.key === "Home" ? 1 : -1) : start;
+          const index = current.entries[start].disabled ? step(current, event.key === "Home" ? 1 : -1, start) : start;
           move(index);
           break;
         }
@@ -178,7 +178,7 @@ export default function SelectMenu() {
         case "PageUp": {
           event.preventDefault();
           let index = current.active;
-          for (let count = 0; count < 5; count++) index = step(current, event.key === "PageDown" ? 1 : -1);
+          for (let count = 0; count < 5; count++) index = step(current, event.key === "PageDown" ? 1 : -1, index);
           move(index);
           break;
         }

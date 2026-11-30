@@ -1220,6 +1220,7 @@ input::placeholder {
 }
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
@@ -1352,7 +1353,7 @@ input::placeholder {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 38px;
+  min-height: 40px;
   flex: 1;
   padding: 6px 10px;
   border: 1px solid var(--border-muted);
@@ -1402,8 +1403,8 @@ input::placeholder {
   text-align: right;
 }
 .database-connection-controls .icon-button {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   flex: none;
 }
 @media (max-width: 640px) {
@@ -1653,7 +1654,9 @@ input::placeholder {
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(440px, calc(100vw - 32px));
-  border-radius: 6px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--overlay);
   padding: 20px;
@@ -1754,6 +1757,20 @@ input::placeholder {
   border-top: 0.5px solid var(--border-muted);
   padding-top: 24px;
   margin-top: 24px;
+}
+.volume-settings.compact {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.volume-settings .section-toolbar > .empty-inline {
+  margin: 0;
+}
+.volume-settings .section-toolbar > .button:only-child {
+  margin-left: auto;
+}
+.volume-settings.compact .section-toolbar:last-child {
+  margin-bottom: 0;
 }
 .volume-row {
   display: grid;
@@ -7481,7 +7498,8 @@ select.input {
     inset 0 1px 0 #ffffff0a;
 }
 .inventory-table thead {
-  background: transparent;
+  top: -3px;
+  background: #1b1c1c;
   color: #9c9c9c;
 }
 .inventory-table th {
@@ -9099,7 +9117,7 @@ h3 {
   color: var(--text);
 }
 
-.variables-panel > .form-actions > :first-child {
+.variables-panel > .form-actions > :first-child:not(:last-child) {
   margin-inline-end: auto;
 }
 
@@ -10772,6 +10790,12 @@ body:has(.confirm-dialog) .page-actions {
   }
 }
 
+@media (width < 48rem) {
+  .app-heading .heading-actions > .button {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .app-context .app-heading {
     flex-wrap: nowrap;
@@ -10792,9 +10816,6 @@ body:has(.confirm-dialog) .page-actions {
     width: auto;
     margin-left: auto;
     flex: none;
-  }
-  .app-heading .heading-actions > .button {
-    display: none;
   }
   .database-connection-controls .button:not(.icon-button) {
     flex: 1;
@@ -11332,6 +11353,9 @@ body:has(.confirm-dialog) .page-actions {
 .user-form .form-fields > .password-field {
   margin-bottom: 12px;
 }
+.user-form .form-fields > .user-access {
+  margin-bottom: 12px;
+}
 .user-access legend {
   margin-bottom: 8px;
   font-size: 13px;
@@ -11442,9 +11466,12 @@ body:has(.confirm-dialog) .page-actions {
 
 .password-actions {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
   display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .password-actions .icon-button {
   position: static;
@@ -11454,7 +11481,10 @@ body:has(.confirm-dialog) .page-actions {
 }
 
 .user-form .password-field input {
-  padding-right: 68px;
+  padding-right: 72px;
+}
+.user-form .password-field .input {
+  margin-bottom: 0;
 }
 
 .provider-fields .password-field .input {
@@ -11635,6 +11665,10 @@ body:has(.confirm-dialog) .page-actions {
   background: #101010;
   font-size: 14px;
 }
+.auth-card .form-fields > .auth-key {
+  height: auto;
+  font-size: 13px;
+}
 .auth-providers {
   display: grid;
   gap: 8px;
@@ -11759,8 +11793,12 @@ body:has(.confirm-dialog) .page-actions {
   margin-top: 0;
 }
 .auth-card .factor-form .form-actions,
-.auth-card .factor-gate .form-actions {
+.auth-card.factor-gate .form-actions {
   margin-top: 14px;
+}
+.factor-gate-signout {
+  margin-top: 10px;
+  width: 100%;
 }
 .auth-card .factor-codes {
   margin: 0 0 16px;
@@ -12187,22 +12225,24 @@ input[type="checkbox"]:disabled {
 /* First-run restore and the recovery instructions share the auth card. */
 .auth-file {
   width: 100%;
-  height: auto;
-  min-height: 42px;
+  height: 42px;
   margin-bottom: 16px;
-  padding: 6px 10px;
+  padding: 6px 10px 4px;
   border-radius: 10px;
   background: #101010;
   color: var(--secondary);
+  line-height: 30px;
 }
 .auth-file::file-selector-button {
+  height: 30px;
   margin-right: 10px;
-  padding: 6px 10px;
+  padding: 0 10px;
   border: 0;
   border-radius: 6px;
   background: var(--layer-02);
   color: var(--text);
   font: inherit;
+  line-height: 30px;
   cursor: pointer;
 }
 .auth-key {
@@ -13371,14 +13411,19 @@ input[type="checkbox"]:disabled {
 .editor-action-row:has(.editor-unsaved) {
   justify-content: flex-end;
 }
+.editor-unsaved-short {
+  display: none;
+}
 @media (width < 48rem) {
   .editor-unsaved {
-    font-size: 0;
     padding-inline-start: 8px;
-  }
-  .editor-unsaved::after {
-    content: "Unsaved";
     font-size: 13px;
+  }
+  .editor-unsaved-full {
+    display: none;
+  }
+  .editor-unsaved-short {
+    display: inline;
   }
 }
 
@@ -13710,6 +13755,7 @@ input[type="checkbox"]:disabled {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 .variables-search {
   flex: 0 1 280px;
@@ -13753,7 +13799,10 @@ input[type="checkbox"]:disabled {
 }
 
 .retention-dialog {
+  display: flex;
+  flex-direction: column;
   width: min(560px, calc(100vw - 32px));
+  overflow: hidden;
 }
 .retention-dialog .toolbar-actions {
   display: flex;
@@ -13801,6 +13850,25 @@ input[type="checkbox"]:disabled {
   margin: 0;
 }
 
+.container-row:focus-visible {
+  outline-offset: -2px;
+}
+.library-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.provider-help summary:focus-visible,
+.update-log summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .button.icon-button.is-refreshing .icon {
+    animation: none;
+  }
+}
+
 @media (width < 48rem) {
   .variables-search {
     flex: 1 1 100%;
@@ -13808,5 +13876,14 @@ input[type="checkbox"]:disabled {
   }
   .source-entry-actions {
     align-items: stretch;
+  }
+  .domain-card .domain-identity {
+    flex-basis: 150px;
+  }
+  .domain-card-heading .toolbar-actions > .button.icon-button.small {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
   }
 }

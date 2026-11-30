@@ -18,16 +18,18 @@ const engineNames: Record<string, string> = { postgresql: "PostgreSQL", mysql: "
 export default function DatabaseOverview(props: {
   application: Application;
   detail?: ApplicationDetail;
+  canEdit?: boolean;
   openTerminal: () => void;
   openBackups: () => void;
   openNetworking: () => void;
-  openLogs: () => void;
 }) {
+  const canEdit = () => props.canEdit !== false;
   const database = () => props.application.config.database;
   const active = () => props.detail?.activeDeployment;
   const info = () => props.detail?.database;
   const protection = createQuery(() => ({
     queryKey: ["applications", props.application.id, "protection"],
+    enabled: canEdit(),
     queryFn: () => api<Protection>(`/applications/${props.application.id}/protection`),
   }));
   const plan = createMemo(() => protection.data?.plans.find(entry => entry.config.kind === "database"));
@@ -68,28 +70,32 @@ export default function DatabaseOverview(props: {
   };
   const backupDetail = () => [lastBackup(), nextBackup()].filter(Boolean).join(" · ");
   return <div class="database-overview">
-    <div class="database-overview-primary">
-      <Show when={active() && info()} fallback={<div class="database-connection database-connection-empty"><Icon name="database" /><span>Deploy the database to generate its connection string.</span></div>}>
-        <DatabaseConnection applicationId={props.application.id} deploymentId={String(active()!.id)} preview={connectionString(false)} publicPreview={publicDomain() ? connectionString(true) : undefined} />
-      </Show>
-      <DatabaseOperations application={props.application} openTerminal={props.openTerminal} />
-    </div>
+    <Show when={canEdit()}>
+      <div class="database-overview-primary">
+        <Show when={active() && info()} fallback={<div class="database-connection database-connection-empty"><Icon name="database" /><span>Deploy the database to generate its connection string.</span></div>}>
+          <DatabaseConnection applicationId={props.application.id} deploymentId={String(active()!.id)} preview={connectionString(false)} publicPreview={publicDomain() ? connectionString(true) : undefined} />
+        </Show>
+        <DatabaseOperations application={props.application} openTerminal={props.openTerminal} />
+      </div>
+    </Show>
     <aside class="database-overview-aside">
       <dl class="settings-group database-facts">
         <div class="setting-row"><dt>Engine</dt><dd>{engineNames[database()?.engine ?? ""] ?? database()?.engine} {database()?.version}</dd></div>
         <div class="setting-row"><dt>Storage</dt><dd>Persistent volume</dd></div>
-        <div class="setting-row"><dt>Public access</dt><dd class="database-public-access"><Show when={database()?.engine !== "sqlite"} fallback={publicAccess()}><button type="button" class="fact-link" classList={{ mono: publicAccess() !== "None" }} onClick={props.openNetworking}><span>{publicAccess()}</span><Icon name="chevron" /></button></Show></dd></div>
+        <div class="setting-row"><dt>Public access</dt><dd class="database-public-access"><Show when={canEdit() && database()?.engine !== "sqlite"} fallback={<span classList={{ mono: publicAccess() !== "None" && database()?.engine !== "sqlite" }}>{publicAccess()}</span>}><button type="button" class="fact-link" classList={{ mono: publicAccess() !== "None" }} onClick={props.openNetworking}><span>{publicAccess()}</span><Icon name="chevron" /></button></Show></dd></div>
         <Show when={container()}>{value => <div class="setting-row"><dt>Container</dt><dd class="database-container-fact"><span class="mono">{value().name}</span></dd></div>}</Show>
       </dl>
     </aside>
-    <section class="database-backup-strip">
-      <span class="database-strip-icon"><Icon name="clock" /></span>
-      <div class="database-strip-main">
-        <strong>{plan() ? plan()!.name : "No scheduled backups"}</strong>
-        <Show when={backupDetail()}><span>{backupDetail()}</span></Show>
-      </div>
-      <Show when={latestRun()}>{run => <div class="database-strip-state"><Status value={run().state} label={run().state === "succeeded" ? "Backed up" : run().state === "failed" ? "Failed" : "Running"} /></div>}</Show>
-      <Button small variant="ghost" onClick={props.openBackups}>{plan() ? "View backups" : "Configure backups"}<Icon name="chevron" /></Button>
-    </section>
+    <Show when={canEdit()}>
+      <section class="database-backup-strip">
+        <span class="database-strip-icon"><Icon name="clock" /></span>
+        <div class="database-strip-main">
+          <strong>{plan() ? plan()!.name : "No scheduled backups"}</strong>
+          <Show when={backupDetail()}><span>{backupDetail()}</span></Show>
+        </div>
+        <Show when={latestRun()}>{run => <div class="database-strip-state"><Status value={run().state} label={run().state === "succeeded" ? "Backed up" : run().state === "failed" ? "Failed" : "Running"} /></div>}</Show>
+        <Button small variant="ghost" onClick={props.openBackups}>{plan() ? "View backups" : "Configure backups"}<Icon name="chevron" /></Button>
+      </section>
+    </Show>
   </div>;
 }

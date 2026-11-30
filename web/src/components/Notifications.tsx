@@ -22,7 +22,7 @@ export default function Notifications() {
   const deliveries = createQuery(() => ({ queryKey: ["notification-deliveries"], queryFn: () => api<{ items: FailedDelivery[] }>("/notifications/deliveries"), enabled: inspectDeliveries(), refetchInterval: 15000 }));
   const config = () => draft() ?? settings.data;
   const dirty = () => !!draft() && JSON.stringify(draft()) !== JSON.stringify(settings.data);
-  const change = (value: Partial<NotificationSettings>) => setDraft({ ...config()!, ...value });
+  const change = (value: Partial<NotificationSettings>) => { setError(""); setResult(""); setDraft({ ...config()!, ...value }); };
   async function action(work: () => Promise<unknown>) {
     if (busy()) return; setBusy(true); setError(""); setResult("");
     try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -34,7 +34,8 @@ export default function Notifications() {
   }
   return <section class="settings-section notifications-settings" id="notifications">
     <h2>Notifications</h2>
-    <Show when={error() || settings.error}><ErrorNotice message={error() || settings.error!.message} /></Show>
+    <Show when={error()}><ErrorNotice message={error()} /></Show>
+    <Show when={!error() && settings.error}><ErrorNotice message={settings.error!.message} retry={() => void settings.refetch()} /></Show>
     <Show when={config()} fallback={<span class="loading-line" aria-label="Loading notifications" />}>{c => <form onSubmit={save} class="notification-editor">
       <div class="update-auto-row">
         <strong>Enabled</strong>
@@ -69,7 +70,7 @@ export default function Notifications() {
         <For each={deliveries.data?.items}>{delivery => <section class="health-detail">
           <div class="section-toolbar"><strong>{delivery.summary}</strong><time class="operator-time">{operationTime(delivery.createdAt)}</time></div>
           <p>{delivery.error || "Delivery failed"}</p>
-          <div class="toolbar-actions"><Status value="failed" label={delivery.attempts + " attempts"} /><Button small disabled={busy() || !settings.data?.enabled} onClick={() => void action(async () => {
+          <div class="toolbar-actions"><Status value="failed" label={delivery.attempts === 1 ? "1 attempt" : delivery.attempts + " attempts"} /><Button small disabled={busy() || !settings.data?.enabled} onClick={() => void action(async () => {
             await post(`/notifications/deliveries/${delivery.sequence}/retry`, {}, auth.session()?.csrfToken);
             await Promise.all([deliveries.refetch(), operations.refetch()]); setResult("Delivery queued");
           })}>Retry delivery</Button></div>

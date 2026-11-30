@@ -36,6 +36,15 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "vendor", test: /[\\/]node_modules[\\/](solid-js|@solidjs|@tanstack)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

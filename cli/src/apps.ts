@@ -238,10 +238,14 @@ export async function create(
 export function openApplication(app: Application) {
   const url = applicationUrl(app);
   if (!url) throw new CliError("This application has no domain yet");
-  if (process.platform === "win32") {
-    spawn("rundll32", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
-  } else {
-    spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+  try {
+    const child = process.platform === "win32"
+      ? spawn("rundll32", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" })
+      : spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // The URL is still returned and printed for manual opening.
   }
   return url;
 }

@@ -19,7 +19,7 @@ const authErrors: Record<string, string> = {
   email_missing: "The provider did not return an email address.",
   ambiguous: "More than one account matches that email. Ask an administrator to resolve the identity link.",
   identity_conflict: "That sign-in identity is already linked to another account.",
-  state_invalid: "The sign-in attempt expired. Start again.",
+  state_invalid: "The sign-in attempt expired, so please start again.",
   access_denied: "Sign-in was cancelled.",
   provider_disabled: "That sign-in method is not enabled.",
   provider_not_found: "That sign-in method is not available.",
@@ -69,7 +69,7 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (pending()) return;
-    setPending(true); setError("");
+    setPending(true); setError(""); setCallbackError("");
     try {
       const body = props.setup ? { email: email(), password: password(), setupToken: token().trim() } : { email: email(), password: password() };
       const session = await post<Session>(props.setup ? "/auth/setup" : "/auth/login", body);
@@ -88,7 +88,7 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
       setError("Add the setup token, archive and recovery key.");
       return;
     }
-    setPending(true); setError("");
+    setPending(true); setError(""); setCallbackError("");
     try {
       const response = await fetch("/api/auth/restore", {
         method: "POST",
@@ -213,7 +213,7 @@ export default function AuthPage(props: { setup: boolean; onAuthenticated: (sess
             </Button>
           </Show>
           <Show when={props.setup}>
-            <button type="button" class="auth-switch" onClick={() => { setError(""); setMode(restoreMode() ? "create" : "restore"); }}>
+            <button type="button" class="auth-switch" onClick={() => { setError(""); setCallbackError(""); setMode(restoreMode() ? "create" : "restore"); }}>
               {restoreMode() ? "Create a new administrator instead" : "Restore a save"}
             </button>
           </Show>

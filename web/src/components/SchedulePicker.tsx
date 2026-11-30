@@ -15,6 +15,18 @@ import {
   type ScheduleChoice,
 } from "../schedule";
 
+function formatRun(timestamp: number, timezone: string) {
+  const date = new Date(timestamp * 1000);
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  };
+  try {
+    return date.toLocaleString(undefined, { ...options, timeZone: timezone });
+  } catch {
+    return date.toLocaleString(undefined, options);
+  }
+}
+
 export default function SchedulePicker(props: {
   value: string;
   timezone: string;
@@ -24,7 +36,7 @@ export default function SchedulePicker(props: {
     id = createUniqueId(),
     initial = parseSchedule(props.value);
   const [choice, setChoice] = createSignal<ScheduleChoice>(initial),
-    [next, setNext] = createSignal<number[]>([]),
+    [preview, setPreview] = createSignal<{ items: number[]; timezone: string }>({ items: [], timezone: props.timezone }),
     [error, setError] = createSignal("");
   let last = props.value;
   createEffect(() => {
@@ -52,7 +64,7 @@ export default function SchedulePicker(props: {
     const schedule = props.value,
       timezone = props.timezone;
     let cancelled = false;
-    setNext([]);
+    setPreview({ items: [], timezone });
     setError("");
     const timer = setTimeout(() => {
       if (schedule)
@@ -62,7 +74,7 @@ export default function SchedulePicker(props: {
           auth.session()?.csrfToken,
         )
           .then((v) => {
-            if (!cancelled) setNext(v.items);
+            if (!cancelled) setPreview({ items: v.items, timezone });
           })
           .catch((e) => {
             if (!cancelled) setError(e.message);
@@ -221,16 +233,13 @@ export default function SchedulePicker(props: {
       <Show when={error()}>
         <ErrorNotice message={error()} />
       </Show>
-      <Show when={next().length}>
+      <Show when={preview().items.length}>
         <div class="schedule-upcoming"><strong>Next runs</strong><ol class="schedule-next" aria-label="Next three runs">
-          <For each={next()}>
+          <For each={preview().items}>
             {(n) => (
               <li>
                 <time datetime={new Date(n * 1000).toISOString()}>
-                  {new Date(n * 1000).toLocaleString(undefined, {
-                    timeZone: props.timezone,
-                    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
-                  })}
+                  {formatRun(n, preview().timezone)}
                 </time>
               </li>
             )}

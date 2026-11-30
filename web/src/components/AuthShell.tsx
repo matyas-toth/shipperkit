@@ -1,22 +1,24 @@
-import { Show, onMount, type JSX } from "solid-js";
+import { Show, createEffect, createSignal, type JSX } from "solid-js";
 import Logo from "./Logo";
 import { mediaQuery } from "../media";
 
 export default function AuthShell(props: { children: JSX.Element }) {
   const wide = mediaQuery("(width >= 64rem)");
   const reducedMotion = mediaQuery("(prefers-reduced-motion: reduce)");
-  let video!: HTMLVideoElement;
-  onMount(() => {
-    if (!video || reducedMotion()) return;
-    video.muted = true;
-    void video.play().catch(() => undefined);
+  const [video, setVideo] = createSignal<HTMLVideoElement>();
+  createEffect(() => {
+    const element = video();
+    if (!wide() || !element) return;
+    element.muted = true;
+    if (reducedMotion()) element.pause();
+    else void element.play().catch(() => undefined);
   });
   return <div class="app-frame auth-frame">
-    <div class="topbar"><a class="brand" href="/" aria-label="Shipper"><Logo /><span>Shipper</span></a></div>
+    <header class="topbar"><a class="brand" href="/" aria-label="Shipper"><span class="brand-mark"><Logo /></span><span>Shipper</span></a></header>
     <main class="app-panel auth-panel">
       <Show when={wide()}>
         <aside class="auth-visual" aria-hidden="true">
-          <video ref={video} class="auth-video" src="/auth-video.mp4" poster="/auth-video-poster.jpg" autoplay={!reducedMotion()} muted loop playsinline preload="auto" tabindex="-1" disablepictureinpicture />
+          <video ref={setVideo} class="auth-video" src="/auth-video.mp4" poster="/auth-video-poster.jpg" autoplay={!reducedMotion()} muted loop playsinline preload="auto" tabindex="-1" disablepictureinpicture />
           <span class="auth-visual-shade" />
         </aside>
       </Show>

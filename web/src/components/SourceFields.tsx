@@ -82,6 +82,7 @@ export function RepositoryPicker(props: {
   });
   return (
       <div class="repository-picker field git-field" aria-busy={firstLoad()}>
+        <label for="private-repository">Repository</label>
         <Show when={rows().length > 20}>
           <input
             class="input"
@@ -91,7 +92,6 @@ export function RepositoryPicker(props: {
             onInput={(e) => setSearch(e.currentTarget.value)}
           />
         </Show>
-        <label for="private-repository">Repository</label>
         <select
           id="private-repository"
           class="input"
@@ -184,8 +184,12 @@ export function InlineFields(props: {
   change: (key: keyof StaticConfig, value: unknown) => void;
 }) {
   const auth = useAuth(),
-    [error, setError] = createSignal("");
+    [error, setError] = createSignal(""),
+    [loading, setLoading] = createSignal(false);
   async function edit() {
+    if (loading()) return;
+    setLoading(true);
+    setError("");
     try {
       const result = await post<{ content: string }>(
         `/applications/${props.applicationId}/inline/source`,
@@ -196,6 +200,8 @@ export function InlineFields(props: {
       props.change("inlineKeep", false);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setLoading(false);
     }
   }
   return (
@@ -205,7 +211,7 @@ export function InlineFields(props: {
       </Show>
       <Show
         when={!props.config.inlineKeep || !!props.config.inlineDockerfile}
-        fallback={<Button onClick={() => void edit()}>Edit Dockerfile</Button>}
+        fallback={<Button disabled={loading()} onClick={() => void edit()}>{loading() ? "Loading Dockerfile" : "Edit Dockerfile"}</Button>}
       >
         <label for="inline-dockerfile">Dockerfile</label>
         <textarea

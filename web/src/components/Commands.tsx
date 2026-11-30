@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId } from "solid-js";
 import type { Command, Hook, StaticConfig } from "../types";
 import { Icon } from "./Icon";
 import { SegmentedChoice } from "./Choices";
@@ -22,11 +22,23 @@ const hasCommand = (command: Command) => !!(command.shell.trim() || command.argv
 
 export function CommandFields(props: { value: Command; change: (command: Command) => void; label?: string; services?: string[]; execution?: boolean }) {
   const id = createUniqueId();
+  const [argvText, setArgvText] = createSignal(props.value.argv ? JSON.stringify(props.value.argv) : "[]");
+  let lastParsed = props.value.argv ? JSON.stringify(props.value.argv) : "";
+  createEffect(() => {
+    const serialized = props.value.argv ? JSON.stringify(props.value.argv) : "";
+    if (serialized !== lastParsed) {
+      lastParsed = serialized;
+      setArgvText(serialized || "[]");
+    }
+  });
   const update = (next: Partial<Command>) => props.change({ ...props.value, ...next });
   function updateArguments(input: HTMLTextAreaElement) {
+    setArgvText(input.value);
     try {
       const argv: unknown = JSON.parse(input.value);
       if (!Array.isArray(argv) || !argv.every(value => typeof value === "string")) throw new Error();
+      input.setCustomValidity("");
+      lastParsed = JSON.stringify(argv);
       update({ argv });
     } catch {
       input.setCustomValidity("Enter a JSON array of arguments");
@@ -42,8 +54,8 @@ export function CommandFields(props: { value: Command; change: (command: Command
     </Show>
     <label for={id + "command"} classList={{ "sr-only": !!props.label }}>{props.label ?? "Command"}</label>
     <Show when={!props.value.argv} fallback={
-      <textarea id={id + "command"} class="input mono command-input" value={JSON.stringify(props.value.argv)}
-        onChange={e => updateArguments(e.currentTarget)} onInput={e => e.currentTarget.setCustomValidity("")} />
+      <textarea id={id + "command"} class="input mono command-input" value={argvText()}
+        onInput={e => updateArguments(e.currentTarget)} />
     }>
       <textarea id={id + "command"} class="input mono command-input" value={props.value.shell}
         onInput={e => update({ shell: e.currentTarget.value })} />

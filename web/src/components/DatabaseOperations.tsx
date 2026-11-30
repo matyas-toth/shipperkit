@@ -1,11 +1,11 @@
-import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { useNavigate } from "@solidjs/router";
 import { useQueryClient } from "@tanstack/solid-query";
 import { api } from "../api";
 import { useAuth } from "../context";
 import type { Application } from "../types";
-import { Button, ErrorNotice, IconButton } from "./Controls";
+import { Button, ErrorNotice, IconButton, useDialogFocus } from "./Controls";
 import { Icon } from "./Icon";
 import "./DatabaseResource.css";
 
@@ -41,7 +41,7 @@ export default function DatabaseOperations(props: { application: Application; op
       form.append("confirm", confirm());
       form.append("revision", revision());
       const response = await fetch("/api" + base() + "/import", { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": auth.session()?.csrfToken ?? "" }, body: form });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({} as { error?: { message?: string }; message?: string }));
       if (!response.ok) throw new Error(result.error?.message ?? result.message ?? "Database import failed");
       setOpen(false); setFile(undefined); setTarget(""); setConfirm("");
       await client.invalidateQueries({ queryKey: ["applications", props.application.id, "protection"] });
@@ -63,7 +63,7 @@ export default function DatabaseOperations(props: { application: Application; op
         </button>
       </Show>
     </div>
-    <Show when={error()}><ErrorNotice message={error()} /></Show>
+    <Show when={error() && !open()}><ErrorNotice message={error()} /></Show>
     <Show when={open()}><ImportDialog application={props.application} redis={redis()} mongodb={mongodb()} busy={busy()} error={error()}
       file={file()} target={target()} confirm={confirm()}
       setFile={setFile} setTarget={setTarget} setConfirm={setConfirm}
@@ -77,30 +77,16 @@ function ImportDialog(props: {
   setFile: (file?: File) => void; setTarget: (value: string) => void; setConfirm: (value: string) => void;
   close: () => void; submit: (event: SubmitEvent) => void;
 }) {
-  let panel!: HTMLFormElement;
-  const previous = document.activeElement as HTMLElement | null;
+  const [panel, setPanel] = createSignal<HTMLFormElement>();
   const importLabel = () => props.redis ? "Restore snapshot" : props.mongodb ? "Create from archive" : "Create from dump";
   const fileHint = () => props.redis ? ".rdb" : props.mongodb ? ".archive or .gz" : props.application.config.database?.engine === "postgresql" ? ".sql, .dump or .backup" : ".sql";
   const fileType = () => props.redis ? ".rdb" : props.mongodb ? ".archive,.gz" : props.application.config.database?.engine === "postgresql" ? ".sql,.dump,.backup" : ".sql";
-  onMount(() => {
-    panel.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !props.busy) props.close();
-      if (event.key !== "Tab") return;
-      const nodes = [...panel.querySelectorAll<HTMLElement>("input,button:not(:disabled)")].filter(node => node.offsetParent !== null);
-      const first = nodes[0], last = nodes[nodes.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", key);
-    onCleanup(() => { document.removeEventListener("keydown", key); previous?.focus({ preventScroll: true }); });
-  });
+  useDialogFocus(panel, props.close, { canClose: () => !props.busy, initialFocus: "input:not([type=file])" });
   return <Portal>
     <div class="drawer-scrim" onClick={props.close} />
-    <form ref={panel} onSubmit={props.submit} class="confirm-dialog database-import-dialog" role="dialog" aria-modal="true" aria-labelledby="database-import-title">
+    <form ref={setPanel} onSubmit={props.submit} class="confirm-dialog database-import-dialog" role="dialog" aria-modal="true" aria-labelledby="database-import-title">
       <header><h2 id="database-import-title">{importLabel()}</h2><IconButton icon="close" label="Close import" ghost disabled={props.busy} onClick={props.close} /></header>
-      <div class="database-import-copy" classList={{ "is-warning": props.redis }}>{props.redis && <Icon name="warning" />}<span>{props.redis ? "The snapshot is loaded into this Redis service. Current keys can be replaced." : props.mongodb ? "The archive is restored into a new database on this instance. The current database stays online." : "The dump is restored into a new database on this instance. The current database stays online."}</span></div>
+      <div class="database-import-copy" classList={{ "is-warning": props.redis }}>{props.redis && <Icon name="warning" />}<span>{props.redis ? "Loading this snapshot into the Redis service can replace current keys." : props.mongodb ? "The archive will be restored into a new database while the current database stays online." : "The dump will be restored into a new database while the current database stays online."}</span></div>
       <Show when={props.error}><ErrorNotice message={props.error} /></Show>
       <label class="database-file-input" classList={{ selected: !!props.file }}>
         <input type="file" required accept={fileType()}

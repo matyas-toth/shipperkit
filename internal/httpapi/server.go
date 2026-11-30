@@ -117,7 +117,17 @@ func New(db *store.Store, monitor *inventory.Monitor, hub *events.Hub, cfg Confi
 		s.oauth = DefaultOAuthEndpoints()
 	}
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Recoverer, s.headers)
+	compress := middleware.Compress(5, "text/html", "text/css", "application/javascript", "text/javascript", "application/json", "image/svg+xml")
+	r.Use(middleware.RequestID, middleware.Recoverer, s.headers, func(next http.Handler) http.Handler {
+		compressed := compress(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || r.URL.Path == "/api/events" || strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			compressed.ServeHTTP(w, r)
+		})
+	})
 	r.Get("/connect/github/manifest", s.githubManifest)
 	r.Get("/connect/github/installed", s.githubInstalled)
 	r.Post("/hooks/github/{connection}", s.githubWebhook)
@@ -629,9 +639,27 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	}
 	defer unsubscribe()
 	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache, no-transform")
+	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("X-Accel-Buffering", "no")
 	controller := http.NewResponseController(w)
+	select {
+	case event, ok := <-messages:
+		if !ok {
+			return
+		}
+		controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		data, _ := json.Marshal(event)
+		if _, err := fmt.Fprintf(w, "id: %d\nevent: inventory\ndata: %s\n\n", event.Revision, data); err != nil {
+			return
+		}
+		flusher.Flush()
+	default:
+		controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := io.WriteString(w, ": connected\n\n"); err != nil {
+			return
+		}
+		flusher.Flush()
+	}
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {

@@ -5,7 +5,7 @@ import { api, post } from "../api";
 import { useAuth } from "../context";
 import type { Application, Service, StaticConfig } from "../types";
 import { bytes, databaseIdentity, formatDuration, operationTime } from "../data";
-import { ActionMenu, Button, ErrorNotice, IconButton, Status } from "./Controls";
+import { ActionMenu, Button, ConfirmDialog, ErrorNotice, IconButton, Status } from "./Controls";
 import EditorActions from "./EditorActions";
 import SchedulePicker from "./SchedulePicker";
 import { describeSchedule } from "../schedule";
@@ -160,8 +160,27 @@ export default function Backups(props: {
     [upload, setUpload] = createSignal<File>(),
     [attaching, setAttaching] = createSignal<Volume>(),
     [logical, setLogical] = createSignal(""),
-    [deleting, setDeleting] = createSignal<Volume>();
+    [deleting, setDeleting] = createSignal<Volume>(),
+    [confirmDeletePlan, setConfirmDeletePlan] = createSignal<Plan>();
   createEffect(() => props.editorScope?.(editing() ? editing()?.id ? "Edit schedule" : "New schedule" : importing() ? importLabel() : undefined));
+  createEffect(() => {
+    if (confirmDeletePlan()) return;
+    if (!editing() && !importing() && !destination() && !attaching() && !deleting() && !selected() && !review()) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || busy()) return;
+      if (document.querySelector("[role='dialog'], [role='alertdialog']")) return;
+      event.preventDefault();
+      if (review()) setReview(undefined);
+      else if (selected()) setSelected(undefined);
+      else if (deleting()) setDeleting(undefined);
+      else if (attaching()) setAttaching(undefined);
+      else if (destination()) setDestination(undefined);
+      else if (importing()) setImporting(false);
+      else if (editing()) setEditing(undefined);
+    };
+    document.addEventListener("keydown", key);
+    onCleanup(() => document.removeEventListener("keydown", key));
+  });
   onCleanup(() => props.editorScope?.());
   const database = () => !!props.application?.config.database;
   const replacing = () => !!review()?.replace && mode() === "replace";
@@ -194,13 +213,14 @@ export default function Backups(props: {
     await query.refetch();
     await client.invalidateQueries({ queryKey: ["applications"] });
   }
-  async function action(fn: () => Promise<void>) {
+  async function action(fn: () => Promise<void>, after?: () => void) {
     if (busy()) return;
     setBusy(true);
     setError("");
     try {
       await fn();
       await refresh();
+      after?.();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -335,6 +355,7 @@ export default function Backups(props: {
         },
         auth.session()?.csrfToken,
       );
+    }, () => {
       setReview(undefined);
       setSelected(undefined);
       setIdentity("");
@@ -547,7 +568,7 @@ export default function Backups(props: {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={busy()}>
+                <Button type="submit" variant="primary" disabled={busy()}>
                   Save destination
                 </Button>
               </div>
@@ -632,7 +653,10 @@ export default function Backups(props: {
             />
           </div>
           <div class="form-actions">
-            <Button type="submit" disabled={busy() || !upload()}>
+            <Button variant="ghost" disabled={busy()} onClick={() => setImporting(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={busy() || !upload()}>
               {importLabel()}
             </Button>
           </div>
@@ -654,7 +678,7 @@ export default function Backups(props: {
             </label>
               <IconButton
                 icon="close"
-                label="Close backup"
+                label="Close schedule"
                 ghost
                 onClick={() => setEditing(undefined)}
               />
@@ -838,20 +862,12 @@ export default function Backups(props: {
             <EditorActions measure="form" inlineWhenFits>
               <Show when={p().id}>
                 <Button
+                  icon="trash"
                   variant="ghost"
                   disabled={busy()}
-                  onClick={() =>
-                    void action(async () => {
-                      await post(
-                        base() + `/plans/${p().id}/delete`,
-                        {},
-                        auth.session()?.csrfToken,
-                      );
-                      setEditing(undefined);
-                    })
-                  }
+                  onClick={() => setConfirmDeletePlan(p())}
                 >
-                  Delete plan
+                  Delete schedule
                 </Button>
               </Show>
               <Button variant="ghost" onClick={() => setEditing(undefined)}>
@@ -889,7 +905,7 @@ export default function Backups(props: {
                       >
                         {p.name}<Icon name="edit" />
                       </button>
-                      <Show when={p.config.keep > 0}><span class="backup-plan-meta">{p.config.keep} day retention</span></Show>
+                      <Show when={p.config.keep > 0}><span class="backup-plan-meta">Keep {p.config.keep} {p.config.keep === 1 ? "backup" : "backups"}</span></Show>
                     </td>
                     <td>
                       {p.enabled && p.schedule
@@ -900,6 +916,7 @@ export default function Backups(props: {
                     </td>
                     <td>
                       <Button
+                        small
                         icon="play"
                         variant="ghost"
                         disabled={busy() || !p.enabled}
@@ -994,8 +1011,10 @@ export default function Backups(props: {
             <div class="section-toolbar">
               <h3>
                 {r.operation === "restore"
-                  ? "Restore result"
-                  : plans().find(plan => plan.id === r.planId)?.name ?? "Imported backup"}
+                  ? r.result.startsWith("Replaced ") ? "Replace data" : "Restore copy"
+                  : r.operation === "delete-volume"
+                    ? "Delete volume"
+                    : plans().find(plan => plan.id === r.planId)?.name ?? "Imported backup"}
                 <time class="backup-detail-time">{when(r.createdAt)}</time>
               </h3>
               <IconButton
@@ -1011,7 +1030,21 @@ export default function Backups(props: {
             <dl class="settings-group">
               <div class="setting-row">
                 <dt>Result</dt>
-                <dd><Status value={r.state} label={r.state === "succeeded" ? "Backed up" : r.state === "failed" ? "Failed" : undefined} /></dd>
+                <dd><Status value={r.state} label={
+                  r.state === "succeeded"
+                    ? r.operation === "delete-volume"
+                      ? "Deleted"
+                      : r.operation === "restore"
+                        ? r.verifiedAt
+                          ? r.kind === "volume"
+                            ? "Files checked"
+                            : "Database checked"
+                          : "Restored"
+                        : "Backed up"
+                    : r.state === "failed"
+                      ? "Failed"
+                      : undefined
+                } /></dd>
               </div>
               <div class="setting-row">
                 <dt>Duration</dt>
@@ -1188,6 +1221,7 @@ export default function Backups(props: {
                       <Show when={!v.attached}>
                         <Show when={props.application}>
                           <Button
+                            small
                             variant="ghost"
                             onClick={() => {
                               setAttaching(v);
@@ -1199,6 +1233,7 @@ export default function Backups(props: {
                         </Show>
                         <IconButton
                           icon="trash"
+                          small
                           label={"Delete retained volume " + v.logical}
                           ghost
                           onClick={() => {
@@ -1259,6 +1294,7 @@ export default function Backups(props: {
             </Button>
             <Button
               type="submit"
+              variant="primary"
               disabled={busy() || !props.save || !logical()}
             >
               Attach and redeploy
@@ -1301,6 +1337,7 @@ export default function Backups(props: {
             </Button>
             <Button
               type="submit"
+              class="danger-button"
               disabled={busy() || confirm() !== deleting()!.name}
             >
               Delete data
@@ -1308,6 +1345,20 @@ export default function Backups(props: {
           </div>
         </form>
       </Show>
+      <Show when={confirmDeletePlan()}>{item => (
+        <ConfirmDialog
+          title={"Delete " + item().name + "?"}
+          message="Scheduled backups stop immediately and existing backup archives stay in history."
+          confirm="Delete schedule"
+          danger
+          close={() => setConfirmDeletePlan(undefined)}
+          run={async () => {
+            await post(base() + `/plans/${item().id}/delete`, {}, auth.session()?.csrfToken);
+            setEditing(undefined);
+            await refresh();
+          }}
+        />
+      )}</Show>
     </section>
   );
 }

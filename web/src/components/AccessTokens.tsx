@@ -1,10 +1,10 @@
-import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { api, post } from "../api";
 import { useAuth, useInventory } from "../context";
 import { createdDate } from "../data";
-import { Button, ConfirmDialog, ErrorNotice, IconButton } from "./Controls";
+import { Button, ConfirmDialog, ErrorNotice, IconButton, useDialogFocus } from "./Controls";
 
 interface Credential { id: string; name: string; scopes: string[]; applications: string[]; expiresAt: number }
 const appScopes = ["read", "logs", "deploy", "execute", "secrets", "destructive"];
@@ -15,6 +15,7 @@ export default function AccessTokens() {
   const [error, setError] = createSignal(""), [busy, setBusy] = createSignal(false), [token, setToken] = createSignal(""), [copied, setCopied] = createSignal(false);
   const [name, setName] = createSignal(""), [scope, setScope] = createSignal(["read"]), [app, setApp] = createSignal(""), [days, setDays] = createSignal(30), [creating, setCreating] = createSignal(false);
   const [revoking, setRevoking] = createSignal<Credential>();
+  const [createPanel, setCreatePanel] = createSignal<HTMLDivElement>();
   const credentials = createQuery(() => ({ queryKey: ["operation-tokens"], queryFn: () => api<{ items: Credential[] }>("/operation-tokens") }));
   const applications = () => inventory.data()?.items ?? [];
   const full = () => scope().includes("full");
@@ -27,19 +28,14 @@ export default function AccessTokens() {
   }
   const requested = () => scope().filter(value => !unavailable(value) && !(full() && appScopes.includes(value)));
   const applicationName = (id: string) => applications().find(item => item.id === id)?.name ?? id;
-  createEffect(() => {
-    if (!creating()) return;
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape" && !busy()) setCreating(false); };
-    document.addEventListener("keydown", key);
-    onCleanup(() => document.removeEventListener("keydown", key));
-  });
+  useDialogFocus(() => creating() ? createPanel() : undefined, () => setCreating(false), { canClose: () => !busy(), initialFocus: "#token-name" });
   async function create(e: SubmitEvent) {
     e.preventDefault();
     if (busy()) return;
     setBusy(true); setError("");
     try {
       const value = await post<{ token: string }>("/operation-tokens", { name: name(), scopes: requested(), applications: app() ? [app()] : [], days: days() }, auth.session()?.csrfToken);
-      setToken(value.token); setCopied(false); setName(""); setScope(["read"]); setApp(""); setCreating(false);
+      setToken(value.token); setCopied(false); setName(""); setScope(["read"]); setApp(""); setDays(30); setCreating(false);
       await credentials.refetch();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -48,7 +44,8 @@ export default function AccessTokens() {
   }
   return <section class="settings-section" id="tokens">
     <div class="section-toolbar"><h2>Access tokens</h2><Show when={!creating()}><Button variant="primary" icon="plus" disabled={busy()} onClick={() => { setToken(""); setError(""); setCreating(true); }}>Create token</Button></Show></div>
-    <Show when={(error() && !creating()) || credentials.error}><ErrorNotice message={error() || credentials.error!.message} /></Show>
+    <Show when={error() && !creating()}><ErrorNotice message={error()} /></Show>
+    <Show when={!error() && credentials.error}><ErrorNotice message={credentials.error!.message} retry={() => void credentials.refetch()} /></Show>
     <Show when={token()}><div class="token-reveal" role="status">
       <strong>Copy the token now because it is shown only once</strong>
       <div class="token-reveal-row"><input class="input mono" aria-label="New access token" readonly value={token()} onFocus={e => e.currentTarget.select()} />
@@ -57,7 +54,7 @@ export default function AccessTokens() {
     </div></Show>
     <Show when={creating()}><Portal>
       <div class="drawer-scrim" onClick={() => { if (!busy()) setCreating(false); }} />
-      <div class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="create-token-title">
+      <div ref={setCreatePanel} class="drawer user-drawer" role="dialog" aria-modal="true" aria-labelledby="create-token-title">
         <div class="drawer-toolbar">
           <h2 id="create-token-title">Create token</h2>
           <div class="drawer-actions"><IconButton icon="close" label="Close" ghost disabled={busy()} onClick={() => setCreating(false)} /></div>
@@ -66,7 +63,7 @@ export default function AccessTokens() {
           <div class="form-fields">
             <label for="token-name">Name</label><input id="token-name" class="input" required maxlength="80" value={name()} onInput={e => setName(e.currentTarget.value)} />
             <label for="token-app">Application</label><select id="token-app" class="input" value={app()} onChange={e => setApp(e.currentTarget.value)}><option value="">All applications</option><For each={applications()}>{a => <option value={a.id}>{a.name}</option>}</For></select>
-            <label for="token-days">Expires in days</label><input id="token-days" class="input" type="number" min="1" max="365" value={days()} onInput={e => setDays(Number(e.currentTarget.value))} />
+            <label for="token-days">Expires in days</label><input id="token-days" class="input" type="number" required min="1" max="365" value={days()} onInput={e => setDays(Number(e.currentTarget.value))} />
           </div>
           <div class="capability-choices"><For each={["full", ...appScopes, "host-admin"]}>{permission => <label classList={{ "is-implied": implied(permission) || unavailable(permission) }}>
             <input type="checkbox" checked={checked(permission)} disabled={implied(permission) || unavailable(permission)} onChange={e => toggle(permission, e.currentTarget.checked)} />{permissionLabel[permission]}
@@ -87,6 +84,7 @@ export default function AccessTokens() {
         <td>{createdDate(credential.expiresAt)}</td>
         <td><Button small variant="ghost" disabled={busy()} onClick={() => setRevoking(credential)}>Revoke</Button></td>
       </tr>}</For>
+      <Show when={credentials.isPending}><tr class="empty-row"><td colspan="5"><span class="loading-line" aria-label="Loading access tokens" /></td></tr></Show>
       <Show when={credentials.data && !credentials.data.items.length}><tr class="empty-row"><td colspan="5">No tokens</td></tr></Show>
     </tbody></table></div>
     <Show when={revoking()}>{item => <ConfirmDialog title={"Revoke " + item().name + "?"} message="Anything using this token loses access immediately." confirm="Revoke token" danger

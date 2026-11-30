@@ -127,3 +127,78 @@ func TestLegacyStaticRuntimeIsVisibleWhileHelpersRemainHidden(t *testing.T) {
 		t.Fatal("legacy runtimes/helper filtering", snapshot, e)
 	}
 }
+
+func TestSubscribeFiltersNoisyExecEvents(t *testing.T) {
+	gotFilters := make(chan string, 1)
+	sendHealth := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/_ping"):
+			w.Header().Set("API-Version", "1.56")
+			w.Write([]byte("OK"))
+		case strings.HasSuffix(r.URL.Path, "/events"):
+			gotFilters <- r.URL.Query().Get("filters")
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			w.WriteHeader(200)
+			w.(http.Flusher).Flush()
+			// Noisy container actions must be ignored.
+			w.Write([]byte("{\"Type\":\"container\",\"Action\":\"exec_create: /bin/sh\",\"Actor\":{\"ID\":\"c1\"}}\n"))
+			w.Write([]byte("{\"Type\":\"container\",\"Action\":\"exec_start: /bin/sh\",\"Actor\":{\"ID\":\"c1\"}}\n"))
+			w.Write([]byte("{\"Type\":\"container\",\"Action\":\"resize\",\"Actor\":{\"ID\":\"c1\"}}\n"))
+			w.(http.Flusher).Flush()
+			select {
+			case <-r.Context().Done():
+				return
+			case <-sendHealth:
+			}
+			w.Write([]byte("{\"Type\":\"container\",\"Action\":\"health_status: healthy\",\"Actor\":{\"ID\":\"c1\"}}\n"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	cli, err := client.New(client.WithHost(server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	docker := NewWithClient(cli)
+	docker.Instance = "inst-1"
+	defer docker.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	changes, errs := docker.Subscribe(ctx)
+
+	select {
+	case raw := <-gotFilters:
+		if !strings.Contains(raw, "io.shipper.managed=true") {
+			t.Fatalf("expected managed label filter, got %q", raw)
+		}
+	case err := <-errs:
+		t.Fatalf("stream error: %v", err)
+	case <-ctx.Done():
+		t.Fatal("timed out waiting for /events request")
+	}
+
+	// Ensure noisy exec/resize events do not emit a change signal.
+	select {
+	case <-changes:
+		t.Fatal("received unexpected change notification for noisy exec/resize event")
+	case err := <-errs:
+		t.Fatalf("stream error: %v", err)
+	case <-time.After(150 * time.Millisecond):
+	}
+
+	// Health status change must trigger a notification.
+	sendHealth <- struct{}{}
+	select {
+	case <-changes:
+	case err := <-errs:
+		t.Fatalf("stream error: %v", err)
+	case <-ctx.Done():
+		t.Fatal("health_status event was not delivered")
+	}
+}

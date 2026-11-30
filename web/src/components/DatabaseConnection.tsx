@@ -55,11 +55,10 @@ export default function DatabaseConnection(props: { applicationId: string; deplo
       </Show>
     </div>
     <div class="database-connection-controls">
-      <Show when={shown()} fallback={<><input id="database-connection-string" class="input mono" aria-label="Connection string" readonly type={uri() ? "text" : "password"} value={uri() || "connection-string"} autocomplete="off" spellcheck={false} /><IconButton icon="eye" label={uri() ? "Hide connection string" : "Reveal connection string"} disabled={busy()} onClick={() => uri() ? setURI("") : void load(false)} /></>}>
-        <Show when={compact()} fallback={<><div class="database-connection-field">
+      <Show when={shown()} fallback={<><input id="database-connection-string" class="input mono" aria-label="Connection string" readonly type={uri() ? "text" : "password"} value={uri() || "connection-string"} autocomplete="off" spellcheck={false} /><IconButton icon={uri() ? "eye-off" : "eye"} label={uri() ? "Hide connection string" : "Reveal connection string"} disabled={busy()} onClick={() => uri() ? setURI("") : void load(false)} /></>}>
+        <Show when={compact() && !uri()} fallback={<div class="database-connection-field">
           <code class="database-connection-preview mono" aria-label="Connection string">{uri() || shown()}</code>
-        </div>
-        <IconButton icon="eye" label={uri() ? "Hide connection string" : "Reveal connection string"} disabled={busy()} onClick={() => uri() ? setURI("") : void load(false)} /></>}>
+        </div>}>
           <dl class="database-connection-parts" aria-label="Connection string">
             <Show when={parts()?.file} fallback={<>
               <div><dt>Host</dt><dd class="mono">{parts()?.host ?? shown()}</dd></div>
@@ -71,6 +70,7 @@ export default function DatabaseConnection(props: { applicationId: string; deplo
             </Show>
           </dl>
         </Show>
+        <IconButton icon={uri() ? "eye-off" : "eye"} label={uri() ? "Hide connection string" : "Reveal connection string"} disabled={busy()} onClick={() => uri() ? setURI("") : void load(false)} />
       </Show>
       <Button variant="primary" icon={copied() ? "check" : "copy"} disabled={busy()} aria-label="Copy full connection string" title="Copies the full connection string" onClick={() => void load(true)}>{copied() ? "Copied" : "Copy"}</Button>
     </div>

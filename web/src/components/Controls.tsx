@@ -206,33 +206,70 @@ export function ErrorNotice(props: { message: string; retry?: () => void }) {
 }
 
 
+const focusableSelector = "button:not(:disabled),a[href],input:not(:disabled):not([type='hidden']),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]:not([tabindex='-1'])";
+
+export function useDialogFocus(
+  panel: () => HTMLElement | undefined,
+  onClose: () => void,
+  options?: { canClose?: () => boolean; initialFocus?: string },
+) {
+  createEffect(() => {
+    const node = panel();
+    if (!node) return;
+    const previous = document.activeElement as HTMLElement | null;
+    queueMicrotask(() => {
+      if (!node.isConnected) return;
+      const target = options?.initialFocus
+        ? node.querySelector<HTMLElement>(options.initialFocus) ?? node.querySelector<HTMLElement>(focusableSelector)
+        : node.querySelector<HTMLElement>(focusableSelector);
+      target?.focus({ preventScroll: true });
+    });
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (options?.canClose && !options.canClose()) return;
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const nodes = Array.from(node.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+        item => item.offsetParent !== null || item === document.activeElement,
+      );
+      if (!nodes.length) return;
+      const first = nodes[0], last = nodes[nodes.length - 1];
+      if (!node.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", key);
+    onCleanup(() => {
+      document.removeEventListener("keydown", key);
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    });
+  });
+}
+
 export function ConfirmDialog(props: { title: string; message: JSX.Element; confirm: string; danger?: boolean; close: () => void; run: () => Promise<unknown> | unknown }) {
   const [busy, setBusy] = createSignal(false), [error, setError] = createSignal("");
+  const [panel, setPanel] = createSignal<HTMLDivElement>();
   const titleId = `confirm-${createUniqueId()}`;
-  let panel!: HTMLDivElement;
-  const previous = document.activeElement as HTMLElement | null;
   const close = () => { if (!busy()) props.close(); };
   async function confirm() {
     if (busy()) return;
     setBusy(true); setError("");
     try { await props.run(); props.close(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  createEffect(() => {
-    queueMicrotask(() => panel?.querySelector<HTMLButtonElement>("[data-confirm]")?.focus());
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); close(); }
-      if (event.key !== "Tab") return;
-      const nodes = Array.from(panel.querySelectorAll<HTMLElement>("button:not(:disabled)"));
-      const first = nodes[0], last = nodes[nodes.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    };
-    document.addEventListener("keydown", key);
-    onCleanup(() => { document.removeEventListener("keydown", key); if (previous?.isConnected) previous.focus({ preventScroll: true }); });
-  });
+  useDialogFocus(panel, close, { canClose: () => !busy(), initialFocus: "[data-confirm]" });
   return <Portal>
     <div class="drawer-scrim" onClick={close} />
-    <div ref={panel} class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
+    <div ref={setPanel} class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
       <header><h2 id={titleId}>{props.title}</h2></header>
       <p>{props.message}</p>
       <Show when={error()}><ErrorNotice message={error()} /></Show>

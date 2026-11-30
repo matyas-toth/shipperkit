@@ -1,4 +1,4 @@
-import { Show, createSignal } from "solid-js";
+import { Show, createSignal, onMount } from "solid-js";
 import { useAuth } from "../context";
 import { post } from "../api";
 import { Button, ErrorNotice } from "../components/Controls";
@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 
 export default function CliAuthorize() {
   const auth = useAuth();
+  onMount(() => { document.title = "Authorize CLI | Shipper"; });
   const query = new URLSearchParams(window.location.search);
   const state = query.get("state") || "";
   const port = Number(query.get("port"));
@@ -53,13 +54,13 @@ export default function CliAuthorize() {
         <header class="auth-card-head">
           <span class="auth-badge"><Icon name="terminal" /></span>
           <h1>Authorize the CLI.</h1>
-          <p class="auth-lede">A terminal on {name} wants to control this instance.</p>
         </header>
         <Show when={!valid}>
           <ErrorNotice message="This authorization link is incomplete. Start the CLI login again." />
         </Show>
         <Show when={valid}>
           <dl class="cli-facts">
+            <div><dt>Device</dt><dd>{name}</dd></div>
             <div><dt>Instance</dt><dd>{window.location.host}</dd></div>
             <div><dt>Access</dt><dd>Full app access</dd></div>
             <div><dt>Expires</dt><dd>30 days</dd></div>
@@ -81,11 +82,11 @@ export default function CliAuthorize() {
             }
           >
             <div class="cli-actions">
+              <Button variant="ghost" disabled={busy()} onClick={() => finish({ error: "denied", email: auth.session()?.user?.email || "" })}>
+                Cancel
+              </Button>
               <Button variant="primary" type="submit" disabled={busy()}>
                 {busy() ? "Authorizing" : "Authorize CLI"}
-              </Button>
-              <Button variant="ghost" onClick={() => finish({ error: "denied", email: auth.session()?.user?.email || "" })}>
-                Cancel
               </Button>
             </div>
           </Show>

@@ -32,7 +32,7 @@ export function parseEnvironment(text: string): Variable[] {
     if (value.length > 16384 || value.includes("\0")) throw Error(`Variable ${name} is too large or contains null bytes`);
     names.add(name);variables.push({ ...emptyVariable(), name, value });
   }
-  if (variables.length > 128) throw Error("Applications support up to 128 variables");
+  if (variables.length > 256) throw Error("Applications support up to 256 variables");
   return variables;
 }
 
@@ -43,7 +43,7 @@ export function mergeEnvironment(current: Variable[], pasted: Variable[]): Varia
     if (index < 0) merged.push(variable);
     else merged[index] = { ...merged[index], value: variable.value, keep: false, keepFrom: undefined, hasValue: undefined };
   }
-  if (merged.length > 128) throw Error("Applications support up to 128 variables");
+  if (merged.length > 256) throw Error("Applications support up to 256 variables");
   return merged;
 }
 

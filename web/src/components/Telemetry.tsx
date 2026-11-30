@@ -24,7 +24,8 @@ export default function Telemetry() {
 
   return <section class="settings-section" id="usage">
     <h2>Usage data</h2>
-    <Show when={error() || state.error}><ErrorNotice message={error() || state.error!.message} retry={() => void state.refetch()} /></Show>
+    <Show when={error()}><ErrorNotice message={error()} /></Show>
+    <Show when={!error() && state.error}><ErrorNotice message={state.error!.message} retry={() => void state.refetch()} /></Show>
     <Show when={state.data} fallback={<span class="loading-line" aria-label="Loading usage data" />}>{data => <>
       <div class="update-auto-row">
         <strong>{data().allowed ? "Share anonymous usage data" : "Usage data is off for this installation"}</strong>
