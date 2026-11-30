@@ -35,7 +35,7 @@ const providerCopy: Record<string, { label: string; icon: IconName; scopes: stri
 };
 const testErrors: Record<string, string> = {
   wrong_account: "Sign in with the account that opened the test.",
-  state_invalid: "The test expired. Start it again.",
+  state_invalid: "The provider test expired, so please start it again.",
   access_denied: "The test was cancelled.",
   unprovisioned: "That provider account has no provisioned Shipper user.",
   email_missing: "The provider did not return an email address.",

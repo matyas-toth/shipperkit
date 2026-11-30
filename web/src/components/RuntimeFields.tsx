@@ -69,8 +69,8 @@ export default function RuntimeFields(props: {
   }
   const restart = () => <div class="field">
     <label for="runtime-restart">Restart policy</label>
-    <select id="runtime-restart" class="input" value={props.value?.restart ?? ""} onChange={e => change("restart", e.currentTarget.value)}>
-      <option value="">{props.service ? "Compose configuration" : "Unless stopped"}</option>
+    <select id="runtime-restart" class="input" value={props.service ? (props.value?.restart ?? "") : (props.value?.restart || "unless-stopped")} onChange={e => change("restart", e.currentTarget.value)}>
+      <Show when={props.service}><option value="">Compose configuration</option></Show>
       <option value="unless-stopped">Unless stopped</option>
       <option value="on-failure">On failure</option>
       <option value="no">Never</option>

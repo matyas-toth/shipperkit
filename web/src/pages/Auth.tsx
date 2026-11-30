@@ -19,7 +19,7 @@ const authErrors: Record<string, string> = {
   email_missing: "The provider did not return an email address.",
   ambiguous: "More than one account matches that email. Ask an administrator to resolve the identity link.",
   identity_conflict: "That sign-in identity is already linked to another account.",
-  state_invalid: "The sign-in attempt expired. Start again.",
+  state_invalid: "The sign-in attempt expired, so please start again.",
   access_denied: "Sign-in was cancelled.",
   provider_disabled: "That sign-in method is not enabled.",
   provider_not_found: "That sign-in method is not available.",

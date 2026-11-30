@@ -24,7 +24,15 @@ export default function ServiceTerminal(props: { application: Application; conta
   const [currentId, setCurrentId] = createSignal("");
   const [now, setNow] = createSignal(Math.floor(Date.now() / 1000));
   const remaining = () => Math.max(0, expiresAt() - now());
-  const remainingLabel = () => { const seconds = remaining(); return seconds >= 60 ? "Expires in " + Math.ceil(seconds / 60) + " minutes" : "Expires in " + seconds + "s"; };
+  const remainingLabel = () => {
+    const seconds = remaining();
+    if (seconds >= 60) {
+      const mins = Math.ceil(seconds / 60);
+      return "Expires in " + mins + (mins === 1 ? " minute" : " minutes");
+    }
+    return "Expires in " + seconds + "s";
+  };
+  const expired = () => /expired/i.test(error());
   let viewport!: HTMLDivElement;
   let term: Terminal | undefined;
   let fit: FitAddon | undefined;
@@ -73,7 +81,8 @@ export default function ServiceTerminal(props: { application: Application; conta
   createEffect(() => {
     if (state() !== "connected" || !expiresAt()) return;
     setNow(Math.floor(Date.now() / 1000));
-    const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 15_000);
+    const interval = remaining() < 60 ? 1000 : 15_000;
+    const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), interval);
     onCleanup(() => clearInterval(timer));
   });
   onCleanup(() => { disposed = true; void disconnect(); });
@@ -145,9 +154,9 @@ export default function ServiceTerminal(props: { application: Application; conta
     </div>
     <Show when={error() && state() !== "closed"}><div class="terminal-notice" role="alert"><Icon name="warning" /><span>{error()}</span></div></Show>
     <Show when={state() !== "closed"} fallback={<div class="terminal-frame terminal-frame-idle" classList={{ "is-ended": !!error() }} role={error() ? "alert" : undefined}>
-      <header><span class="terminal-frame-dot" /><span class="terminal-frame-state">{error() ? "Session expired" : "Not connected"}</span></header>
+      <header><span class="terminal-frame-dot" /><span class="terminal-frame-state">{error() ? (expired() ? "Session expired" : "Connection closed") : "Not connected"}</span></header>
       <div class="terminal-idle-body">
-        <Show when={error()}><span class="terminal-idle-reason">{error() === "Terminal session expired" ? "Session expired." : error()}</span></Show>
+        <Show when={error()}><span class="terminal-idle-reason">{error() === "Terminal session expired" ? "The terminal session expired." : error()}</span></Show>
         <Button variant="primary" icon={error() ? "refresh" : "terminal"} disabled={!selected()} onClick={start}>{error() ? "Reconnect" : "Open terminal"}</Button>
       </div>
     </div>}>
