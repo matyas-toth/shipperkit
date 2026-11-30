@@ -234,8 +234,8 @@ export default function Users() {
                 <div class="password-field">
                   <input id="new-user-password" class="input mono" type="text" autocomplete="off" required minlength={12} maxlength={72} value={password()} onInput={e => setPassword(e.currentTarget.value)} />
                   <span class="password-actions">
-                    <IconButton icon="refresh" label="Generate password" ghost onClick={() => setPassword(generatePassword())} />
-                    <IconButton icon="copy" label="Copy password" ghost onClick={() => void copyPassword(password())} />
+                    <IconButton icon="refresh" small label="Generate password" ghost onClick={() => setPassword(generatePassword())} />
+                    <IconButton icon="copy" small label="Copy password" ghost onClick={() => void copyPassword(password())} />
                   </span>
                 </div>
               </Show>
@@ -271,8 +271,8 @@ export default function Users() {
               <div class="password-field">
                 <input id="reset-user-password" class="input mono" type="text" autocomplete="off" required minlength={12} maxlength={72} value={resetPassword()} onInput={e => setResetPassword(e.currentTarget.value)} />
                 <span class="password-actions">
-                  <IconButton icon="refresh" label="Generate password" ghost onClick={() => setResetPassword(generatePassword())} />
-                  <IconButton icon="copy" label="Copy password" ghost onClick={() => void copyPassword(resetPassword())} />
+                  <IconButton icon="refresh" small label="Generate password" ghost onClick={() => setResetPassword(generatePassword())} />
+                  <IconButton icon="copy" small label="Copy password" ghost onClick={() => void copyPassword(resetPassword())} />
                 </span>
               </div>
             </div>
