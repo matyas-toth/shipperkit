@@ -1,6 +1,6 @@
 import { render } from "solid-js/web";
 import { ErrorBoundary, Show, lazy, onCleanup, onMount } from "solid-js";
-import { Router, Route } from "@solidjs/router";
+import { A, Router, Route } from "@solidjs/router";
 import { QueryClient, QueryClientProvider, createQuery } from "@tanstack/solid-query";
 import { api, post, APIError } from "./api";
 import { AuthContext, useAuth } from "./context";
@@ -17,7 +17,7 @@ import Settings from "./pages/Settings";
 import System from "./pages/System";
 import Application from "./pages/Application";
 import CliAuthorize from "./pages/CliAuthorize";
-import { Button, ErrorNotice } from "./components/Controls";
+import { ErrorNotice } from "./components/Controls";
 import "./styles.css";
 
 const NewApplication = lazy(() => import("./pages/NewApplication"));
@@ -25,6 +25,14 @@ const NewApplication = lazy(() => import("./pages/NewApplication"));
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: (count, error) => !(error instanceof APIError && error.status < 500) && count < 2, refetchOnWindowFocus: false } },
 });
+function NotFound() {
+  onMount(() => { document.title = "Page not found | Shipper"; });
+  return <div class="content content-narrow not-found">
+    <h1>Page not found</h1>
+    <A class="button primary" href="/">Applications</A>
+  </div>;
+}
+
 function SystemRoute() {
   const auth = useAuth();
   return <Show when={auth.session()?.user?.role === "admin"} fallback={<div class="content content-narrow"><header class="page-heading"><h1>System</h1></header><ErrorNotice message="Your role does not allow this page." /></div>}>
@@ -51,6 +59,7 @@ function App() {
     window.removeEventListener("shipper:session-changed", refresh);
   });
   async function logout() {
+    await queryClient.cancelQueries({ predicate: query => query.queryKey[0] !== "session" });
     await post("/auth/logout", {}, session.data?.csrfToken);
     expire();
     queryClient.removeQueries({ predicate: query => query.queryKey[0] !== "session" });
@@ -63,7 +72,7 @@ function App() {
             <SelectMenu />
             <Router root={Shell}><Route path="/" component={Applications} /><Route path="/settings" component={Settings} /><Route path="/system" component={SystemRoute}/>
               <Route path="/new" component={NewApplication} /><Route path="/applications/:id" component={Application} /><Route path="/cli/authorize" component={CliAuthorize} />
-              <Route path="*404" component={() => <div class="content content-narrow not-found"><h1>Page not found</h1><Button onClick={() => window.location.assign("/")}>Applications</Button></div>} />
+              <Route path="*404" component={NotFound} />
             </Router>
           </Show>
         </Show>

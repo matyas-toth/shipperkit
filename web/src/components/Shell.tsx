@@ -84,10 +84,12 @@ export default function Shell(props: RouteSectionProps) {
   let menuElement!: HTMLDivElement;
   let stream: EventSource | undefined;
   let invalidateTimer = 0;
+  let signingOut = false;
   const invalidate = () => {
-    if (invalidateTimer) return;
+    if (signingOut || invalidateTimer) return;
     invalidateTimer = window.setTimeout(() => {
       invalidateTimer = 0;
+      if (signingOut) return;
       void client.invalidateQueries({ queryKey: ["inventory"] });
       if (location.pathname === "/system") void client.invalidateQueries({ queryKey: ["system"] });
       if (location.pathname.startsWith("/applications/")) {
@@ -96,14 +98,21 @@ export default function Shell(props: RouteSectionProps) {
       }
     }, 300);
   };
-  const closeMenu = () => { setMenu(false); accountButton?.focus(); };
+  const closeMenu = (restoreFocus = false) => { setMenu(false); if (restoreFocus) accountButton?.focus(); };
+  function openMenu(last = false) {
+    setMenu(true);
+    queueMicrotask(() => {
+      const items = Array.from(menuElement?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
+      (last ? items[items.length - 1] : items[0])?.focus();
+    });
+  }
   onMount(() => {
     stream = new EventSource("/api/events");
     stream.onopen = () => { setLive(true); setConnectedOnce(true); void client.invalidateQueries({ queryKey: ["session"] }); invalidate(); };
     stream.addEventListener("inventory", invalidate);
-    stream.onerror = () => { setLive(false); void client.invalidateQueries({ queryKey: ["session"] }); };
+    stream.onerror = () => { if (signingOut) return; setLive(false); void client.invalidateQueries({ queryKey: ["session"] }); };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && menu()) closeMenu();
+      if (event.key === "Escape" && menu()) closeMenu(true);
       const target = event.target as HTMLElement | null;
       if (
         event.key === "/" &&
@@ -111,7 +120,8 @@ export default function Shell(props: RouteSectionProps) {
         !(target instanceof HTMLInputElement) &&
         !(target instanceof HTMLTextAreaElement) &&
         !(target instanceof HTMLSelectElement) &&
-        !target?.isContentEditable
+        !target?.isContentEditable &&
+        !document.querySelector("[role='dialog'], [role='alertdialog']")
       ) {
         event.preventDefault(); focusSearch();
       }
@@ -136,9 +146,18 @@ export default function Shell(props: RouteSectionProps) {
   }
   async function logout() {
     setActionError("");
-    try { await auth.logout(); } catch (error) { setActionError((error as Error).message); }
+    signingOut = true;
+    window.clearTimeout(invalidateTimer);
+    invalidateTimer = 0;
+    try { await auth.logout(); } catch (error) { signingOut = false; setActionError((error as Error).message); }
   }
-  const section = () => location.pathname === "/settings" ? "settings" : location.pathname === "/system" ? "system" : "applications";
+  const section = () => {
+    const path = location.pathname;
+    if (path === "/settings") return "settings";
+    if (path === "/system") return "system";
+    if (path === "/" || path === "/new" || path.startsWith("/applications/")) return "applications";
+    return "";
+  };
   return <UpdatesContext.Provider value={{ data: () => updates.data, pending: () => updates.isPending, error: () => updates.error,
     loadedVersion, check: checkUpdates, save: saveUpdates, apply: applyUpdate, open: openUpdate }}>
   <InventoryContext.Provider value={{ data: () => query.data, pending: () => query.isPending, error: () => query.error,
@@ -147,24 +166,28 @@ export default function Shell(props: RouteSectionProps) {
       <header class="topbar">
         <A class="brand" href="/" aria-label="Shipper"><span class="brand-mark"><Logo /></span><span>Shipper</span></A>
         <nav class="primary-navigation" aria-label="Main navigation">
-          <A href="/" end activeClass="" class="nav-link" classList={{ active: !["/settings", "/system"].includes(location.pathname) }} aria-current={!["/settings", "/system"].includes(location.pathname) ? "page" : undefined}><Icon name="layers" />Applications</A>
-          <Show when={auth.session()?.user?.role === "admin"}><A href="/system" activeClass="active" class="nav-link"><Icon name="terminal" />System</A></Show>
-          <A href={updateBadge() ? "/settings#updates" : "/settings"} activeClass="active" class="nav-link"><Icon name="settings" />Settings<Show when={updateBadge()}><span class="nav-update-badge" title={updates.data?.available ? "Update to " + updates.data.available.version : "Update available"}>Update</span></Show><Show when={updating()}><span class="nav-update-badge is-updating" title="Shipper is updating">Updating</span></Show></A>
+          <A href="/" end activeClass="" class="nav-link" classList={{ active: section() === "applications" }} aria-current={section() === "applications" ? "page" : undefined}><Icon name="layers" />Applications</A>
+          <Show when={auth.session()?.user?.role === "admin"}><A href="/system" activeClass="" class="nav-link" classList={{ active: section() === "system" }} aria-current={section() === "system" ? "page" : undefined}><Icon name="terminal" />System</A></Show>
+          <A href={updateBadge() ? "/settings#updates" : "/settings"} activeClass="" class="nav-link" classList={{ active: section() === "settings" }} aria-current={section() === "settings" ? "page" : undefined}><Icon name="settings" />Settings<Show when={updateBadge()}><span class="nav-update-badge" title={updates.data?.available ? "Update to " + updates.data.available.version : "Update available"}>Update</span></Show><Show when={updating()}><span class="nav-update-badge is-updating" title="Shipper is updating">Updating</span></Show></A>
         </nav>
         <div class="topbar-actions">
           <Show when={connectedOnce() && !live()}>
             <span class="topbar-connection" role="status" title="Live updates disconnected. Reconnecting automatically.">
-              <span class="status-dot" />Reconnecting
+              <span class="topbar-connection-dot" aria-hidden="true" />Reconnecting
             </span>
           </Show>
           <a class="button ghost topbar-discord" href={DISCORD_URL} target="_blank" rel="noreferrer"><Icon name="discord" />Join Discord</a>
           <IconButton icon="search" label="Search applications" class="topbar-search" ghost onClick={focusSearch} />
           <div class="account">
-            <button ref={accountButton} class="account-trigger" aria-label="Account" aria-expanded={menu()} aria-haspopup="menu" onClick={() => setMenu(!menu())}>
+            <button ref={accountButton} class="account-trigger" aria-label="Account" aria-expanded={menu()} aria-haspopup="menu" onClick={() => menu() ? closeMenu(true) : openMenu()} onKeyDown={event => {
+              if (event.key === "ArrowDown") { event.preventDefault(); openMenu(false); }
+              else if (event.key === "ArrowUp") { event.preventDefault(); openMenu(true); }
+            }}>
               <span class="avatar">{auth.session()?.user?.email.slice(0, 1)}</span>
             </button>
             <Show when={menu()}>
               <div ref={menuElement} class="menu account-dropdown" role="menu" aria-label="Account" onKeyDown={event => {
+                if (event.key === "Tab") { closeMenu(); return; }
                 if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
                 event.preventDefault();
                 const items = Array.from(menuElement.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
