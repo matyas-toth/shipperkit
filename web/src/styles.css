@@ -13820,6 +13820,25 @@ input[type="checkbox"]:disabled {
   margin: 0;
 }
 
+.container-row:focus-visible {
+  outline-offset: -2px;
+}
+.library-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.provider-help summary:focus-visible,
+.update-log summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .button.icon-button.is-refreshing .icon {
+    animation: none;
+  }
+}
+
 @media (width < 48rem) {
   .variables-search {
     flex: 1 1 100%;

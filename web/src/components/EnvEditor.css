@@ -73,7 +73,8 @@
   color: transparent;
 }
 .env-editor:focus-within {
-  border-color: var(--border);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .env-token-comment {
   color: #6a9955;
